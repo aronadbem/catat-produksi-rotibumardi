@@ -1,6 +1,6 @@
 // Service worker Roti Bu Mardi: menyimpan tampilan aplikasi agar bisa dibuka tanpa internet.
 // Data produksi dan pesanan tetap diambil dari Google Sheets (tidak lewat sini).
-const VERSION = 'rbm-v4';
+const VERSION = 'rbm-v5';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'logo.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.png'];
 
 self.addEventListener('install', e => {
