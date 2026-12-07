@@ -101,6 +101,7 @@ p { margin: 0; }
 .ib.ghost { border-color: transparent; background: transparent; }
 
 main { padding-block: 12px calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); }
+body.hasfloat main { padding-bottom: calc(var(--nav-h) + 86px + env(safe-area-inset-bottom, 0px)); }
 h2 { font: 700 19px/1.2 var(--f-display); margin: 0 0 10px; }
 h3 { font: 700 15px/1.3 var(--f-body); margin: 18px 0 8px; color: var(--muted); }
 
@@ -147,12 +148,10 @@ h3 { font: 700 15px/1.3 var(--f-body); margin: 18px 0 8px; color: var(--muted); 
 .pastnote { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; font-weight: 500; }
 .pastnote p { min-width: 0; }
 
-/* Saklar */
-.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 10px; padding: 6px 12px; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: 600 15px var(--f-body); text-align: left; }
-.switch .knob { flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: var(--line); transition: background .15s; }
-.switch .knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .15s; }
-.switch[aria-checked="true"] .knob { background: var(--accent); }
-.switch[aria-checked="true"] .knob::after { transform: translateX(18px); }
+/* Simpan otomatis: tombol ikon. Menyala = berlatar aksen, mati = ada garis coret */
+.ib.tog { position: relative; color: var(--muted); }
+.ib.tog[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent-text); }
+.ib.tog[aria-pressed="false"]::after { content: ""; position: absolute; left: 11px; right: 11px; top: 50%; height: 2.5px; margin-top: -1px; border-radius: 2px; background: currentColor; transform: rotate(-45deg); box-shadow: 0 0 0 1.5px var(--surface); }
 
 /* Daftar roti produksi */
 .plist { display: grid; gap: 8px; margin-top: 10px; }
@@ -173,12 +172,13 @@ h3 { font: 700 15px/1.3 var(--f-body); margin: 18px 0 8px; color: var(--muted); 
 .qty::-webkit-outer-spin-button, .qty::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .prow.on .qty, .row.on .qty { color: var(--accent-text); }
 
-.savebar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 8px); margin-top: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--surface); border: 1.5px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
-.savebar .line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.savebar .tot { line-height: 1.1; font-size: 14px; color: var(--muted); }
+/* Bar total melayang: menempel di atas navigasi bawah, tidak ikut bergulir */
+.float { position: fixed; left: 0; right: 0; z-index: 25; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 8px); pointer-events: none; }
+.savebar { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--surface); border: 1.5px solid var(--line); box-shadow: 0 6px 18px rgba(0,0,0,.22); }
+.savebar .tot { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.1; font-size: 14px; color: var(--muted); }
 .savebar .tot b { font: 700 22px/1.1 var(--f-display); font-variant-numeric: tabular-nums; color: var(--ink); }
-.savebar .btn { min-width: 112px; }
-.savestat { font-size: 12.5px; margin-top: 4px; color: var(--muted); }
+.savebar .btn { min-width: 104px; }
+.savestat { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .savestat.bad { color: var(--bad-ink); font-weight: 600; }
 
 /* Daftar umum */
@@ -262,9 +262,47 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .sumlist { list-style: none; margin: 8px 0 0; padding: 0; }
 .setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
+/* Baris roti di form pesanan */
+.oline { display: grid; gap: 8px; padding: 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); }
+.oline.on { border-color: var(--accent); }
+.oline .r1 { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.oline .r1 .in:only-child { grid-column: 1 / -1; }
+.oline .r2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; }
+.oline .isirow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 0 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+select.in { padding-right: 8px; }
+.chk { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14.5px; font-weight: 500; }
+.chk input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.addrow2 { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: end; }
+.tagpill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--soft); font-size: 12.5px; font-weight: 600; color: var(--ink); margin-left: 6px; }
+
+/* Kalender */
+.calhead { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.calhead .m { text-align: center; font: 700 18px/1.2 var(--f-display); }
+.cal { margin-top: 8px; padding: 4px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; }
+.wk, .g7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.wk span { padding: 6px 0; text-align: center; font: 700 12px var(--f-body); color: var(--muted); }
+.cd { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 50px; padding: 3px 0; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: 600 15px var(--f-body); }
+.cd .dn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-variant-numeric: tabular-nums; }
+.cd.out { color: var(--muted); font-weight: 500; }
+.cd.today .dn { background: var(--accent); color: var(--accent-ink); }
+.cd[aria-pressed="true"] { background: var(--soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.marks { display: flex; align-items: center; justify-content: center; gap: 3px; height: 8px; }
+.mk { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.mk.late { background: var(--bad-ink); }
+.mk.done { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ok-ink); }
+.mk.prod { border-radius: 2px; background: var(--muted); }
+.mk.more { width: auto; height: auto; background: none; font: 700 10px/1 var(--f-body); color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.agh { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 16px 0 8px; font: 700 18px/1.25 var(--f-display); }
+.agh .tag { padding: 0 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font: 700 12.5px/1.6 var(--f-body); }
+.prodline { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 48px; padding: 6px 8px 6px 12px; margin-bottom: 8px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: 600 15px var(--f-body); text-align: left; }
+.prodline svg { width: 22px; height: 22px; fill: currentColor; flex: none; color: var(--muted); }
+.prodline b { font: 700 17px var(--f-display); font-variant-numeric: tabular-nums; }
+
 /* Navigasi bawah */
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
-nav.tabs .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; height: var(--nav-h); }
+nav.tabs .wrap { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; height: var(--nav-h); }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border: 0; background: transparent; color: var(--muted); font: 600 12px var(--f-body); min-width: 0; }
 .tab svg { width: 48px; height: 26px; padding: 2px 12px; border-radius: 13px; fill: currentColor; }
 .tab[aria-selected="true"] { color: var(--accent-text); }
@@ -303,6 +341,7 @@ nav.tabs .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
 <main class="wrap">
   <section id="panel-produksi" role="tabpanel" aria-label="Produksi"></section>
   <section id="panel-pesanan" role="tabpanel" aria-label="Pesanan" hidden></section>
+  <section id="panel-kalender" role="tabpanel" aria-label="Kalender" hidden></section>
   <section id="panel-rekap" role="tabpanel" aria-label="Rekap" hidden></section>
   <section id="panel-roti" role="tabpanel" aria-label="Jenis roti" hidden></section>
 </main>
@@ -317,6 +356,10 @@ nav.tabs .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
       <svg viewBox="0 0 52 28" aria-hidden="true"><path fill-rule="evenodd" d="M18 4h16v20l-2.7-1.8L28.7 24 26 22.2 23.3 24l-2.6-1.8L18 24zm4 6h8v1.8h-8zm0 4.5h8v1.8h-8z"/></svg>
       Pesanan
     </button>
+    <button class="tab" role="tab" id="tab-kalender" data-tab="kalender" aria-selected="false" aria-controls="panel-kalender">
+      <svg viewBox="0 0 52 28" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h2v2h10V3h2v2h1a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1zM18 11v11h16V11zM21 14h3v3h-3z"/></svg>
+      Kalender
+    </button>
     <button class="tab" role="tab" id="tab-rekap" data-tab="rekap" aria-selected="false" aria-controls="panel-rekap">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path d="M16 15h6v9h-6zM23 6h6v18h-6zM30 11h6v13h-6z"/></svg>
       Rekap
@@ -327,6 +370,16 @@ nav.tabs .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
     </button>
   </div>
 </nav>
+
+<div class="float" id="floatBar" hidden>
+  <div class="wrap">
+    <div class="savebar">
+      <div class="tot"><span>Total <b id="saveTot">0</b> buah</span><span class="savestat" id="saveStat" role="status"></span></div>
+      <button class="ib tog" id="autoBtn" type="button" aria-pressed="true"></button>
+      <button class="btn primary" id="saveBtn" type="button">Simpan</button>
+    </div>
+  </div>
+</div>
 
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
 <dialog id="dlgOrder" aria-labelledby="ordTitle"></dialog>
@@ -341,14 +394,16 @@ nav.tabs .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
 const CFG = window.APP_CONFIG || {};
 const API_URL = String(CFG.API_URL || '').trim();
 const DEMO = !API_URL;
-const K = { data: 'rbm-data-v2', pending: 'rbm-pending-v2', theme: 'rbm-theme', mode: 'rbm-mode', auto: 'rbm-auto', seen: 'rbm-notified-v2', demo: 'rbm-demo-v2' };
+const K = { data: 'rbm-data-v3', pending: 'rbm-pending-v2', theme: 'rbm-theme', mode: 'rbm-mode', auto: 'rbm-auto', seen: 'rbm-notified-v2', demo: 'rbm-demo-v2' };
 const SESI = [{ n: 'Pagi', jam: '07:00' }, { n: 'Siang', jam: '12:00' }, { n: 'Sore', jam: '16:00' }, { n: 'Malam', jam: '19:00' }];
 const THEMES = [{ k: 'oranye', n: 'Oranye', c: '#BF5208' }, { k: 'cokelat', n: 'Cokelat', c: '#7A4A24' }, { k: 'hijau', n: 'Hijau', c: '#2B7447' }, { k: 'biru', n: 'Biru', c: '#1D5CB8' }];
 const MODES = [{ k: 'terang', n: 'Terang' }, { k: 'gelap', n: 'Gelap' }, { k: 'otomatis', n: 'Ikut HP' }];
 const ROTI_AWAL = ['Roll Gulung', 'Mandarin Tankep', 'Bolu', 'Tart Mini', 'Brownies', 'Chiffon', 'Pelangi', 'Mocca', 'Marmer'];
 const DAY = 24 * 60 * 60 * 1000;
+const SATUAN_AWAL = [['Buah', 0], ['Potong', 0], ['Dus', 1]];
 
 const $ = (s, r) => (r || document).querySelector(s);
+const key = s => String(s).toLowerCase();
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const hm = d => pad(d.getHours()) + '.' + pad(d.getMinutes());
@@ -365,8 +420,13 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const clean = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const rel = s => s === today() ? 'Hari ini' : s === ymd(addDays(new Date(), 1)) ? 'Besok' : s === ymd(addDays(new Date(), -1)) ? 'Kemarin' : '';
 const sesiFor = jam => { const x = parseInt(jam.slice(0, 2), 10); return x < 11 ? 'Pagi' : x < 15 ? 'Siang' : x < 18 ? 'Sore' : 'Malam'; };
-const itemsText = o => o.items.map(i => i.jumlah + ' ' + i.roti).join(', ');
-const key = s => String(s).toLowerCase();
+const BASE = 'Buah';
+const isBase = n => key(n || BASE) === key(BASE);
+const lineRest = i => (isBase(i.satuan) ? '' : String(i.satuan).toLowerCase() + ' ') + i.roti + (i.isi ? ' (isi ' + i.isi + ')' : '');
+const fmtLine = i => num(i.jumlah) + ' ' + lineRest(i);
+const lineLabel = i => i.roti + (isBase(i.satuan) ? '' : ' · ' + String(i.satuan).toLowerCase() + (i.isi ? ' isi ' + i.isi : ''));
+const lineKey = i => key(i.roti) + '|' + key(i.satuan || BASE) + '|' + (Number(i.isi) || 0);
+const itemsText = o => o.items.map(fmtLine).join(', ');
 
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -405,6 +465,7 @@ const IC = {
   trash: 'M9 3h6l1 1h4v2H4V4h4zM6 8h12l-1 12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z',
   pencil: 'M4 17.3V20h2.7L18 8.7 15.3 6zM19.7 7l-1.4 1.4L15.6 5.7 17 4.3a1 1 0 0 1 1.4 0l1.3 1.3a1 1 0 0 1 0 1.4z',
   bell: 'M12 3a6 6 0 0 0-6 6v4l-2 3v1h16v-1l-2-3V9a6 6 0 0 0-6-6zm-2 16a2 2 0 0 0 4 0z',
+  sync: 'M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8A5.87 5.87 0 0 1 6 12c0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z',
   cal: 'M7 3v2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2V3h-2v2H9V3zM5 10h14v9H5z'
 };
 const icon = n => svgEl('0 0 24 24', IC[n], n === 'cal');
@@ -429,18 +490,29 @@ const demoApi = {
     if (this.db) return this.db;
     const v = lsGet(K.demo, null);
     this.db = v && Array.isArray(v.roti) ? v : { roti: ROTI_AWAL.map(n => ({ id: uid(), nama: n, harga: 0 })), produksi: [], pesanan: [] };
-    return this.db;
+    const db = this.db;
+    if (!Array.isArray(db.satuan)) db.satuan = SATUAN_AWAL.map(a => ({ id: uid(), nama: a[0], isi: !!a[1] }));
+    db.produksi.forEach(x => { if (!x.satuan) { x.satuan = BASE; x.isi = 0; } });
+    db.pesanan.forEach(o => o.items.forEach(i => { if (!i.satuan) { i.satuan = BASE; i.isi = 0; } }));
+    return db;
   },
   out() { lsSet(K.demo, this.db); return JSON.parse(JSON.stringify(this.db)); },
   getAll() { this.load(); return this.out(); },
+  unitOf(name) {
+    const u = this.load().satuan.find(x => key(x.nama) === key(name || BASE));
+    if (!u) throw new Error('Satuan "' + name + '" tidak dikenal. Tambahkan dulu di tab Roti.');
+    return u;
+  },
   saveProduksi(p) {
     const db = this.load();
     p.items.forEach(it => {
-      const i = db.produksi.findIndex(x => x.tanggal === p.tanggal && key(x.roti) === key(it.roti));
+      const sat = this.unitOf(it.satuan).nama, isi = Number(it.isi) || 0;
+      const probe = { roti: it.roti, satuan: sat, isi: isi };
+      const i = db.produksi.findIndex(x => x.tanggal === p.tanggal && lineKey(x) === lineKey(probe));
       const r = db.roti.find(x => key(x.nama) === key(it.roti));
-      const harga = (r && r.harga) || (i >= 0 ? db.produksi[i].harga : 0);
+      const harga = isBase(sat) ? ((r && r.harga) || (i >= 0 ? db.produksi[i].harga : 0)) : 0;
       if (it.jumlah > 0) {
-        const row = { tanggal: p.tanggal, roti: it.roti, jumlah: it.jumlah, harga: harga, total: harga * it.jumlah };
+        const row = { tanggal: p.tanggal, roti: it.roti, satuan: sat, isi: isi, jumlah: it.jumlah, harga: harga, total: harga * it.jumlah };
         if (i >= 0) db.produksi[i] = row; else db.produksi.push(row);
       } else if (i >= 0) db.produksi.splice(i, 1);
     });
@@ -454,8 +526,24 @@ const demoApi = {
   },
   updateRoti(p) { const r = this.load().roti.find(x => x.id === p.id); if (r) r.harga = Number(p.harga) || 0; return this.out(); },
   deleteRoti(p) { const db = this.load(); db.roti = db.roti.filter(r => r.id !== p.id); return this.out(); },
+  addSatuan(p) {
+    const db = this.load(); const nama = clean(p.nama, 30);
+    if (!nama) throw new Error('Nama satuan belum diisi.');
+    if (db.satuan.some(u => key(u.nama) === key(nama))) throw new Error('Satuan "' + nama + '" sudah ada.');
+    db.satuan.push({ id: uid(), nama: nama, isi: !!p.isi }); return this.out();
+  },
+  deleteSatuan(p) {
+    const db = this.load(); const u = db.satuan.find(x => x.id === p.id);
+    if (u && isBase(u.nama)) throw new Error('Satuan ' + BASE + ' tidak bisa dihapus.');
+    db.satuan = db.satuan.filter(x => x.id !== p.id); return this.out();
+  },
   addPesanan(p) {
-    this.load().pesanan.push({ id: uid(), pelanggan: clean(p.pelanggan, 60), tanggal: p.tanggal, sesi: p.sesi, jam: p.jam, items: p.items.map(i => ({ roti: i.roti, jumlah: i.jumlah })), catatan: clean(p.catatan, 200), status: 'aktif' });
+    const items = p.items.map(i => {
+      const u = this.unitOf(i.satuan), isi = u.isi ? Number(i.isi) || 0 : 0;
+      if (u.isi && !(isi >= 1 && isi <= 999)) throw new Error('Isi per ' + u.nama.toLowerCase() + ' harus 1 sampai 999.');
+      return { roti: i.roti, jumlah: i.jumlah, satuan: u.nama, isi: isi };
+    });
+    this.load().pesanan.push({ id: uid(), pelanggan: clean(p.pelanggan, 60), tanggal: p.tanggal, sesi: p.sesi, jam: p.jam, items: items, catatan: clean(p.catatan, 200), status: 'aktif' });
     return this.out();
   },
   setPesananStatus(p) { const o = this.load().pesanan.find(x => x.id === p.id); if (o) o.status = p.status; return this.out(); },
@@ -490,7 +578,8 @@ async function call(action, payload) {
 
 /* ---------- State ---------- */
 const S = {
-  roti: [], produksi: [], pesanan: [],
+  roti: [], produksi: [], pesanan: [], units: [{ id: 'dasar', nama: BASE, isi: false }], legacy: false,
+  calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1), calSel: today(),
   hasData: false, loading: true, error: '', offline: '', updatedAt: 0,
   tab: 'produksi', theme: document.documentElement.getAttribute('data-theme') || 'oranye', mode: document.documentElement.getAttribute('data-mode') || 'terang',
   date: today(), dateManual: false,
@@ -506,8 +595,14 @@ const persistPending = () => lsSet(K.pending, { edits: S.edits });
 
 function applyData(d, fromCache) {
   S.roti = (d.roti || []).map(r => ({ id: String(r.id), nama: String(r.nama), harga: Number(r.harga) || 0 }));
-  S.produksi = (d.produksi || []).map(r => ({ tanggal: String(r.tanggal), roti: String(r.roti), jumlah: Number(r.jumlah) || 0, harga: Number(r.harga) || 0, total: Number(r.total) || 0 }));
-  S.pesanan = (d.pesanan || []).map(r => ({ id: String(r.id), pelanggan: String(r.pelanggan), tanggal: String(r.tanggal), sesi: String(r.sesi), jam: String(r.jam), items: Array.isArray(r.items) ? r.items : [], catatan: r.catatan || '', status: r.status === 'selesai' ? 'selesai' : 'aktif' }));
+  S.legacy = !Array.isArray(d.satuan);
+  const us = S.legacy ? [] : d.satuan.map(u => ({ id: String(u.id), nama: String(u.nama), isi: !!u.isi }));
+  if (!us.some(u => isBase(u.nama))) us.unshift({ id: 'dasar', nama: BASE, isi: false });
+  S.units = us;
+  S.produksi = (d.produksi || []).map(r => ({ tanggal: String(r.tanggal), roti: String(r.roti), satuan: String(r.satuan || BASE), isi: Number(r.isi) || 0, jumlah: Number(r.jumlah) || 0, harga: Number(r.harga) || 0, total: Number(r.total) || 0 }));
+  S.pesanan = (d.pesanan || []).map(r => ({ id: String(r.id), pelanggan: String(r.pelanggan), tanggal: String(r.tanggal), sesi: String(r.sesi), jam: String(r.jam),
+    items: (Array.isArray(r.items) ? r.items : []).map(i => ({ roti: String(i.roti), jumlah: Number(i.jumlah) || 0, satuan: String(i.satuan || BASE), isi: Number(i.isi) || 0 })),
+    catatan: r.catatan || '', status: r.status === 'selesai' ? 'selesai' : 'aktif' }));
   S.hasData = true; S.loading = false; S.error = '';
   if (!fromCache) { S.updatedAt = Date.now(); lsSet(K.data, { at: S.updatedAt, d: d }); }
   renderAll();
@@ -529,13 +624,14 @@ function toast(msg, bad) {
 }
 
 /* ---------- Komponen umum ---------- */
-function stepper(initial, label, onChange) {
-  let v = initial || 0;
-  const input = h('input', { class: 'qty', type: 'number', inputmode: 'numeric', min: '0', max: '9999', step: '1', value: String(v), 'aria-label': 'Jumlah ' + label });
+function stepper(initial, label, onChange, min, max) {
+  const lo = min || 0, hi = max || 9999;
+  let v = Math.max(lo, initial || 0);
+  const input = h('input', { class: 'qty', type: 'number', inputmode: 'numeric', min: String(lo), max: String(hi), step: '1', value: String(v), 'aria-label': 'Jumlah ' + label });
   const minus = h('button', { type: 'button', class: 'step', 'aria-label': 'Kurangi ' + label }, '−');
   const plus = h('button', { type: 'button', class: 'step plus', 'aria-label': 'Tambah ' + label }, '+');
-  const clamp = n => Math.max(0, Math.min(9999, Math.floor(Number(n) || 0)));
-  const sync = () => { minus.disabled = v <= 0; };
+  const clamp = n => Math.max(lo, Math.min(hi, Math.floor(Number(n) || 0)));
+  const sync = () => { minus.disabled = v <= lo; plus.disabled = v >= hi; };
   const set = (n, write) => { v = clamp(n); if (write) input.value = String(v); sync(); onChange(v); };
   minus.addEventListener('click', () => set(v - 1, true));
   plus.addEventListener('click', () => set(v + 1, true));
@@ -589,7 +685,7 @@ function ask(o) {
 }
 
 /* ---------- Tab Produksi: catatan satu hari ---------- */
-const rowsFor = d => S.produksi.filter(x => x.tanggal === d);
+const rowsFor = d => S.produksi.filter(x => x.tanggal === d && isBase(x.satuan));
 function namesFor(d) {
   const seen = new Set(S.roti.map(r => key(r.nama))); const extra = [];
   rowsFor(d).forEach(x => { if (!seen.has(key(x.roti))) { seen.add(key(x.roti)); extra.push(x.roti); } });
@@ -598,7 +694,7 @@ function namesFor(d) {
 }
 function countFor(d, name) {
   const e = S.edits[d]; if (e && Object.prototype.hasOwnProperty.call(e, name)) return e[name];
-  const r = S.produksi.find(x => x.tanggal === d && key(x.roti) === key(name)); return r ? r.jumlah : 0;
+  const r = rowsFor(d).find(x => key(x.roti) === key(name)); return r ? r.jumlah : 0;
 }
 function totalFor(d) { const n = namesFor(d); return n.base.concat(n.extra).reduce((a, x) => a + countFor(d, x), 0); }
 
@@ -618,7 +714,7 @@ async function flush() {
   if (!d) { paintSave(); return; }
   S.saving = true; S.saveError = ''; paintSave();
   const seq = S.seq[d]; const n = namesFor(d);
-  const items = n.base.concat(n.extra).map(x => ({ roti: x, jumlah: countFor(d, x) }));
+  const items = n.base.concat(n.extra).map(x => ({ roti: x, satuan: BASE, isi: 0, jumlah: countFor(d, x) }));
   try {
     const snap = await call('saveProduksi', { tanggal: d, items: items });
     S.offline = '';
@@ -626,7 +722,7 @@ async function flush() {
     S.saving = false;
     applyData(snap);
   } catch (e) {
-    S.saving = false; S.saveError = e.message || 'Gagal menyimpan.';
+    S.saving = false; S.saveError = e.message || 'Gagal menyimpan.'; toast('Belum tersimpan: ' + S.saveError, true);
     if (S.auto) retryT = setTimeout(flush, 15000);
     paintSave(); return;
   }
@@ -635,16 +731,26 @@ async function flush() {
 }
 
 function paintSave() {
-  const btn = $('#saveBtn'), st = $('#saveStat'), tot = $('#saveTot');
-  if (tot) tot.textContent = num(totalFor(S.date));
-  if (!btn || !st) return;
+  const btn = $('#saveBtn'), st = $('#saveStat'), tot = $('#saveTot'), ab = $('#autoBtn');
+  tot.textContent = num(totalFor(S.date));
+  ab.setAttribute('aria-pressed', String(S.auto));
+  const al = 'Simpan otomatis: ' + (S.auto ? 'menyala' : 'mati') + '. Ketuk untuk ' + (S.auto ? 'mematikan' : 'menyalakan') + '.';
+  ab.setAttribute('aria-label', al); ab.title = al;
   const dirty = S.dirty.size > 0;
-  st.className = 'savestat';
-  if (S.saving) { btn.textContent = 'Menyimpan...'; btn.disabled = true; btn.className = 'btn primary'; st.textContent = 'Sedang menyimpan...'; }
-  else if (S.saveError) { btn.textContent = 'Simpan'; btn.disabled = false; btn.className = 'btn primary'; st.className = 'savestat bad'; st.textContent = 'Belum tersimpan. ' + S.saveError + (S.auto ? ' Akan dicoba lagi sendiri.' : ' Tekan Simpan untuk mencoba lagi.'); }
-  else if (dirty) { btn.textContent = 'Simpan'; btn.disabled = false; btn.className = 'btn primary'; st.textContent = S.auto ? 'Perubahan akan tersimpan sebentar lagi.' : 'Ada perubahan yang belum disimpan. Tekan Simpan.'; }
-  else { btn.textContent = 'Tersimpan'; btn.disabled = true; btn.className = 'btn done'; st.textContent = DEMO ? 'Tersimpan di HP ini (mode contoh).' : 'Semua perubahan sudah tersimpan di Google Sheets.'; }
+  st.className = 'savestat'; st.title = '';
+  if (S.saving) { btn.textContent = 'Menyimpan...'; btn.disabled = true; btn.className = 'btn primary'; st.textContent = 'Menyimpan...'; }
+  else if (S.saveError) { btn.textContent = 'Simpan'; btn.disabled = false; btn.className = 'btn primary'; st.className = 'savestat bad'; st.textContent = S.auto ? 'Belum tersimpan, dicoba lagi' : 'Belum tersimpan'; st.title = S.saveError; }
+  else if (dirty) { btn.textContent = 'Simpan'; btn.disabled = false; btn.className = 'btn primary'; st.textContent = S.auto ? 'Segera tersimpan' : 'Belum disimpan'; }
+  else { btn.textContent = 'Tersimpan'; btn.disabled = true; btn.className = 'btn done'; st.textContent = DEMO ? 'Tersimpan di HP ini' : 'Tersimpan di Google Sheets'; }
 }
+function setFloat(on) { $('#floatBar').hidden = !on; document.body.classList.toggle('hasfloat', on); }
+$('#saveBtn').addEventListener('click', flush);
+$('#autoBtn').appendChild(icon('sync'));
+$('#autoBtn').addEventListener('click', () => {
+  S.auto = !S.auto; lsSet(K.auto, S.auto);
+  if (S.auto && S.dirty.size) scheduleSave(300);
+  paintSave(); toast('Simpan otomatis ' + (S.auto ? 'menyala' : 'mati'));
+});
 
 function setDate(v, manual) {
   const old = S.date; S.date = v; if (manual) S.dateManual = v !== today();
@@ -653,7 +759,7 @@ function setDate(v, manual) {
 }
 
 function renderProduksi() {
-  const p = $('#panel-produksi'); p.replaceChildren();
+  const p = $('#panel-produksi'); p.replaceChildren(); setFloat(false);
   const sb = stateBox(); if (sb) { p.append(sb); return; }
   if (!S.roti.length && !namesFor(S.date).extra.length) {
     p.append(emptyBox('Belum ada jenis roti', 'Tambahkan jenis roti dulu di tab Roti, lalu kembali ke sini untuk mencatat jumlah yang dibuat.',
@@ -671,13 +777,6 @@ function renderProduksi() {
       h('p', null, (S.date < today() ? 'Catatan tanggal lalu. ' : 'Tanggal belum tiba. ') + (n ? 'Angka bisa dikoreksi.' : 'Belum ada catatan.')),
       h('button', { class: 'btn small', type: 'button', 'aria-label': 'Kembali ke hari ini', title: 'Kembali ke hari ini', onclick: () => setDate(today(), true) }, icon('cal'), 'Hari ini')));
   }
-  const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(S.auto) }, h('span', null, 'Simpan otomatis'), h('span', { class: 'knob' }));
-  sw.addEventListener('click', () => {
-    S.auto = !S.auto; lsSet(K.auto, S.auto); sw.setAttribute('aria-checked', String(S.auto));
-    if (S.auto && S.dirty.size) scheduleSave(300); paintSave();
-  });
-  p.append(sw);
-
   const n = namesFor(S.date); const list = h('div', { class: 'plist' });
   n.base.concat(n.extra).forEach(name => {
     const isExtra = n.extra.indexOf(name) >= 0;
@@ -688,12 +787,7 @@ function renderProduksi() {
     list.append(row);
   });
   p.append(list);
-  p.append(h('div', { class: 'savebar' },
-    h('div', { class: 'line' },
-      h('div', { class: 'tot' }, 'Total ', h('b', { id: 'saveTot' }, '0'), ' buah'),
-      h('button', { class: 'btn primary', id: 'saveBtn', type: 'button', onclick: flush }, 'Simpan')),
-    h('p', { class: 'savestat', id: 'saveStat', role: 'status' })));
-  paintSave();
+  setFloat(true); paintSave();
 }
 
 /* ---------- Tab Pesanan ---------- */
@@ -732,7 +826,7 @@ function orderCard(o) {
     h('div', { class: 'head' },
       h('div', { style: 'min-width:0' }, h('div', { class: 'who' }, o.pelanggan), h('div', { class: 'when' }, 'Sesi ' + o.sesi + ', pukul ' + o.jam.replace(':', '.'))),
       h('span', { class: 'badge ' + c.cls, 'data-cd': o.id }, c.text)),
-    h('ul', null, o.items.map(i => h('li', null, h('b', null, num(i.jumlah)), ' ' + i.roti))),
+    h('ul', null, o.items.map(i => h('li', null, h('b', null, num(i.jumlah)), ' ' + lineRest(i)))),
     o.catatan ? h('p', { class: 'note' }, 'Catatan: ' + o.catatan) : null,
     h('div', { class: 'acts' },
       ib(aktif ? 'check' : 'undo', (aktif ? 'Tandai selesai: ' : 'Buka lagi: ') + o.pelanggan, () => toggleOrder(o), aktif ? 'primary' : ''),
@@ -746,12 +840,13 @@ function delOrder(o) {
   ask({ title: 'Hapus pesanan ini?', body: h('p', null, o.pelanggan + ': ' + itemsText(o) + '.'), ok: 'Ya, hapus', danger: true,
     action: async () => { await mutate('deletePesanan', { id: o.id }); toast('Pesanan dihapus'); } });
 }
-function openOrder() {
+function openOrder(tglDef) {
   if (!S.roti.length) { toast('Tambahkan jenis roti dulu di tab Roti', true); go('roti'); return; }
   const d = $('#dlgOrder'); const now = new Date();
   let tgl = ymd(now), sesi = SESI.find(s => new Date(tgl + 'T' + s.jam + ':00') > now);
-  if (!sesi) { tgl = ymd(addDays(now, 1)); sesi = SESI[0]; }
-  const qty = {};
+  if (typeof tglDef === 'string') { tgl = tglDef; sesi = tgl === today() ? (sesi || SESI[3]) : SESI[0]; }
+  else if (!sesi) { tgl = ymd(addDays(now, 1)); sesi = SESI[0]; }
+  const lines = [];
   const nama = h('input', { class: 'in', id: 'o-nama', type: 'text', maxlength: '60', autocomplete: 'off', placeholder: 'Nama pemesan' });
   const tglF = dateField('o-tgl', tgl, 'Tanggal diambil', () => {});
   const jamIn = h('input', { class: 'in', id: 'o-jam', type: 'time', value: sesi.jam });
@@ -762,13 +857,35 @@ function openOrder() {
   const err = h('p', { class: 'derr', role: 'alert', hidden: true });
   const save = h('button', { class: 'btn primary', type: 'submit' }, 'Simpan pesanan');
   const cancel = h('button', { class: 'btn', type: 'button', onclick: () => d.close() }, 'Batal');
-  const items = h('div', { class: 'itemlist' }, S.roti.map(r => {
-    const row = h('div', { class: 'row' }); const st = stepper(0, r.nama, v => { qty[r.nama] = v; row.classList.toggle('on', v > 0); });
-    row.append(h('span', { class: 'n' }, r.nama), st.el); return row;
-  }));
+  const items = h('div', { class: 'itemlist' });
+  const syncTrash = () => lines.forEach(L => { L.trash.hidden = lines.length < 2; });
+  function addLine() {
+    const L = { roti: S.roti[0].nama, jumlah: 0, satuan: BASE, isi: 1 };
+    const sel = h('select', { class: 'in', 'aria-label': 'Jenis roti' }, S.roti.map(r => h('option', { value: r.nama }, r.nama)));
+    sel.addEventListener('change', () => { L.roti = sel.value; });
+    L.trash = ib('trash', 'Hapus baris roti ini', () => { lines.splice(lines.indexOf(L), 1); L.el.remove(); syncTrash(); });
+    const st = stepper(0, 'roti', v => { L.jumlah = v; L.el.classList.toggle('on', v > 0); });
+    const r2 = h('div', { class: 'r2' }, st.el);
+    const isiLab = h('span', null, 'Isi per satuan');
+    const isiSt = stepper(1, 'isi per satuan', v => { L.isi = v; }, 1, 999);
+    const isiRow = h('div', { class: 'isirow', hidden: true }, isiLab, isiSt.el);
+    if (!S.legacy) {
+      const us = h('select', { class: 'in', 'aria-label': 'Satuan' }, S.units.map(u => h('option', { value: u.nama }, u.nama)));
+      us.addEventListener('change', () => {
+        const u = S.units.find(x => x.nama === us.value) || S.units[0];
+        L.satuan = u.nama; isiRow.hidden = !u.isi; isiLab.textContent = 'Isi per ' + u.nama.toLowerCase();
+      });
+      r2.append(us);
+    }
+    L.el = h('div', { class: 'oline' }, h('div', { class: 'r1' }, sel, L.trash), r2, isiRow);
+    lines.push(L); items.append(L.el); syncTrash();
+    return L;
+  }
+  addLine();
+  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { const L = addLine(); const sel = $('select', L.el); if (sel) sel.focus(); } }, icon('plus'), 'Tambah roti');
   const form = h('form', { class: 'stack', novalidate: true },
     h('div', { class: 'field' }, h('label', { for: 'o-nama' }, 'Nama pemesan'), nama),
-    h('fieldset', null, h('legend', null, 'Roti yang dipesan'), items),
+    h('fieldset', null, h('legend', null, 'Roti yang dipesan'), items, h('div', null, addBtn)),
     tglF.el,
     h('fieldset', null, h('legend', null, 'Sesi'), h('div', { class: 'sesi' }, SESI.map((s, i) => h('label', { class: 'chip' }, radios[i], h('span', null, s.n))))),
     h('div', { class: 'field' }, h('label', { for: 'o-jam' }, 'Jam deadline'), jamIn),
@@ -777,7 +894,13 @@ function openOrder() {
   form.addEventListener('submit', async ev => {
     ev.preventDefault();
     const pelanggan = clean(nama.value, 60);
-    const its = S.roti.filter(r => qty[r.nama] > 0).map(r => ({ roti: r.nama, jumlah: qty[r.nama] }));
+    const its = []; const idx = new Map();
+    lines.filter(L => L.jumlah > 0).forEach(L => {
+      const u = S.units.find(x => x.nama === L.satuan) || S.units[0];
+      const it = { roti: L.roti, jumlah: L.jumlah, satuan: u.nama, isi: u.isi ? L.isi : 0 };
+      const k = lineKey(it);
+      if (idx.has(k)) idx.get(k).jumlah += it.jumlah; else { idx.set(k, it); its.push(it); }
+    });
     const fail = m => { err.textContent = m; err.hidden = false; };
     if (!pelanggan) return fail('Isi nama pemesan dulu.');
     if (!its.length) return fail('Pilih minimal satu roti dengan jumlah lebih dari 0.');
@@ -793,6 +916,57 @@ function openOrder() {
   d.showModal();
 }
 
+/* ---------- Tab Kalender ---------- */
+const WK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+function calMove(n) {
+  const m = new Date(S.calMonth.getFullYear(), S.calMonth.getMonth() + n, 1);
+  S.calMonth = m; const t = new Date();
+  S.calSel = (m.getFullYear() === t.getFullYear() && m.getMonth() === t.getMonth()) ? today() : ymd(m);
+  renderKalender();
+}
+function calPick(v) { const d = parseYmd(v); S.calSel = v; S.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderKalender(); }
+function renderKalender() {
+  const p = $('#panel-kalender'); p.replaceChildren();
+  p.append(h('div', { class: 'toolbar' }, h('h2', null, 'Kalender'),
+    h('div', { style: 'display:flex;gap:8px' },
+      ib('cal', 'Ke hari ini', () => calPick(today())),
+      ib('plus', 'Pesanan baru pada tanggal terpilih', () => openOrder(S.calSel), 'primary'))));
+  const sb = stateBox(); if (sb) { p.append(sb); return; }
+  const m = S.calMonth, y = m.getFullYear(), mo = m.getMonth(), now = Date.now();
+  const byDate = new Map(); S.pesanan.forEach(o => { (byDate.get(o.tanggal) || byDate.set(o.tanggal, []).get(o.tanggal)).push(o); });
+  const prodDays = new Set(S.produksi.filter(x => x.jumlah > 0).map(x => x.tanggal));
+  p.append(h('div', { class: 'calhead' }, ib('chevL', 'Bulan sebelumnya', () => calMove(-1)),
+    h('div', { class: 'm' }, new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(m)),
+    ib('chevR', 'Bulan berikutnya', () => calMove(1))));
+  const off = (m.getDay() + 6) % 7, dim = new Date(y, mo + 1, 0).getDate(), weeks = Math.ceil((off + dim) / 7);
+  const grid = h('div', { class: 'g7' });
+  for (let i = 0; i < weeks * 7; i++) {
+    const d = new Date(y, mo, 1 - off + i), v = ymd(d), os = (byDate.get(v) || []).slice().sort((a, b) => a.jam < b.jam ? -1 : 1);
+    const marks = [];
+    if (prodDays.has(v)) marks.push(h('i', { class: 'mk prod' }));
+    os.slice(0, prodDays.has(v) ? 2 : 3).forEach(o => marks.push(h('i', { class: 'mk' + (o.status === 'selesai' ? ' done' : deadline(o) < now ? ' late' : '') })));
+    const shown = marks.length - (prodDays.has(v) ? 1 : 0);
+    if (os.length > shown) marks.push(h('i', { class: 'mk more' }, '+'));
+    const nDone = os.filter(o => o.status === 'selesai').length;
+    const lab = fmtDay(v) + ' ' + fmtDate(v) + (os.length ? ', ' + os.length + ' pesanan' + (nDone ? ' (' + nDone + ' selesai)' : '') : '') + (prodDays.has(v) ? ', ada catatan produksi' : '');
+    grid.append(h('button', { type: 'button', class: 'cd' + (d.getMonth() !== mo ? ' out' : '') + (v === today() ? ' today' : ''), 'aria-pressed': String(v === S.calSel), 'aria-label': lab, 'aria-current': v === today() ? 'date' : null, onclick: () => calPick(v) },
+      h('span', { class: 'dn' }, String(d.getDate())), h('span', { class: 'marks' }, marks)));
+  }
+  p.append(h('div', { class: 'cal' }, h('div', { class: 'wk', 'aria-hidden': 'true' }, WK.map(w => h('span', null, w))), grid));
+  const dot = c => h('i', { class: 'mk ' + c });
+  p.append(h('div', { class: 'legend' },
+    h('span', null, dot(''), 'Pesanan'), h('span', null, dot('late'), 'Terlambat'), h('span', null, dot('done'), 'Selesai'), h('span', null, dot('prod'), 'Produksi')));
+
+  const sel = S.calSel, r = rel(sel);
+  p.append(h('div', { class: 'agh' }, fmtDay(sel) + ', ' + fmtDate(sel), r ? h('span', { class: 'tag' }, r) : null));
+  const tot = S.produksi.filter(x => x.tanggal === sel && isBase(x.satuan)).reduce((a, x) => a + x.jumlah, 0), other = S.produksi.some(x => x.tanggal === sel && !isBase(x.satuan) && x.jumlah > 0);
+  p.append(h('button', { class: 'prodline', type: 'button', 'aria-label': 'Buka catatan produksi tanggal ' + fmtDate(sel), onclick: () => { S.date = sel; S.dateManual = sel !== today(); go('produksi'); } },
+    h('span', null, tot || other ? ['Produksi ', h('b', null, num(tot)), ' buah'] : 'Belum ada catatan produksi'), icon('chevR')));
+  const list = (byDate.get(sel) || []).slice().sort((a, b) => a.jam < b.jam ? -1 : 1);
+  if (!list.length) p.append(emptyBox('Tidak ada pesanan pada tanggal ini', 'Tekan + di kanan atas untuk mencatat pesanan pada tanggal ini.', null));
+  else { p.append(h('h3', { style: 'margin-top:4px' }, 'Pesanan (' + list.length + ')')); list.forEach(o => p.append(orderCard(o))); }
+}
+
 /* ---------- Tab Rekap ---------- */
 function rekapRange() {
   const a = S.rekapAnchor;
@@ -801,7 +975,12 @@ function rekapRange() {
   const st = new Date(a.getFullYear(), a.getMonth(), 1), en = new Date(a.getFullYear(), a.getMonth() + 1, 0);
   return { from: ymd(st), to: ymd(en), label: new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(st) };
 }
-function omzetOf(x) { if (x.harga > 0) return x.total; const r = S.roti.find(y => key(y.nama) === key(x.roti)); return r ? r.harga * x.jumlah : 0; }
+function omzetOf(x) { if (!isBase(x.satuan)) return 0; if (x.harga > 0) return x.total; const r = S.roti.find(y => key(y.nama) === key(x.roti)); return r ? r.harga * x.jumlah : 0; }
+function sumText(rows) {
+  const t = new Map(); rows.forEach(x => { const k = key(x.satuan || BASE); const a = t.get(k) || { n: x.satuan || BASE, v: 0 }; a.v += x.jumlah; t.set(k, a); });
+  const a = Array.from(t.values());
+  return a.length > 1 ? a.map(x => num(x.v) + ' ' + String(x.n).toLowerCase()).join(', ') : num(a.length ? a[0].v : 0);
+}
 function renderRekap() {
   const p = $('#panel-rekap'); p.replaceChildren();
   p.append(h('h2', null, 'Rekap'));
@@ -814,20 +993,20 @@ function renderRekap() {
     h('div', { style: 'display:flex;justify-content:center;margin-top:6px' },
       h('button', { class: 'btn small', type: 'button', 'aria-label': 'Kembali ke hari ini', title: 'Kembali ke hari ini', onclick: () => { S.rekapAnchor = new Date(); renderRekap(); } }, icon('cal'), 'Hari ini')));
   const prod = S.produksi.filter(x => x.tanggal >= r.from && x.tanggal <= r.to);
-  const by = new Map(); prod.forEach(x => { const a = by.get(key(x.roti)) || { nama: x.roti, jumlah: 0, omzet: 0 }; a.jumlah += x.jumlah; a.omzet += omzetOf(x); by.set(key(x.roti), a); });
-  const rows = Array.from(by.values()).sort((a, b) => b.jumlah - a.jumlah);
-  const total = rows.reduce((a, x) => a + x.jumlah, 0), omzet = rows.reduce((a, x) => a + x.omzet, 0), max = rows.length ? rows[0].jumlah : 1, showO = omzet > 0;
+  const by = new Map(); prod.forEach(x => { const k = lineKey(x); const a = by.get(k) || { nama: lineLabel(x), satuan: x.satuan, jumlah: 0, omzet: 0 }; a.jumlah += x.jumlah; a.omzet += omzetOf(x); by.set(k, a); });
+  const rows = Array.from(by.values()).sort((a, b) => (isBase(b.satuan) - isBase(a.satuan)) || b.jumlah - a.jumlah);
+  const total = sumText(rows), omzet = rows.reduce((a, x) => a + x.omzet, 0), max = Math.max.apply(null, rows.map(x => x.jumlah).concat(1)), showO = omzet > 0;
   p.append(h('h3', null, 'Produksi'));
   if (!rows.length) p.append(emptyBox('Belum ada produksi pada periode ini', 'Catatan dari tab Produksi akan muncul di sini.', null));
   else {
     p.append(h('div', { class: 'card', style: 'padding:4px' },
       rows.map(x => h('div', { class: 'rrow' + (showO ? '' : ' two'), style: '--w:' + Math.round(x.jumlah / max * 100) + '%' }, h('span', { class: 'nm' }, x.nama), h('span', { class: 'jm' }, num(x.jumlah)), showO ? h('span', { class: 'om' }, rp(x.omzet)) : null)),
-      h('div', { class: 'rrow sum' + (showO ? '' : ' two') }, h('span', null, 'Total'), h('span', { class: 'jm' }, num(total)), showO ? h('span', { class: 'om' }, rp(omzet)) : null)));
+      h('div', { class: 'rrow sum' + (showO ? '' : ' two') }, h('span', null, 'Total'), h('span', { class: 'jm' }, total), showO ? h('span', { class: 'om' }, rp(omzet)) : null)));
     if (!showO) p.append(h('p', { class: 'muted', style: 'margin-top:8px;font-size:14px' }, 'Isi harga di tab Roti agar omzet ikut dihitung.'));
     if (S.rekapMode !== 'hari') {
-      const per = new Map(); prod.forEach(x => per.set(x.tanggal, (per.get(x.tanggal) || 0) + x.jumlah));
+      const per = new Map(); prod.filter(x => isBase(x.satuan)).forEach(x => per.set(x.tanggal, (per.get(x.tanggal) || 0) + x.jumlah));
       const days = Array.from(per.entries()).sort((a, b) => a[0] < b[0] ? -1 : 1), dm = Math.max.apply(null, days.map(d => d[1]));
-      p.append(h('h3', null, 'Per hari'), h('div', { class: 'card', style: 'padding:4px' }, days.map(d => h('div', { class: 'rrow two', style: '--w:' + Math.round(d[1] / dm * 100) + '%' },
+      if (per.size) p.append(h('h3', null, 'Per hari (buah)'), h('div', { class: 'card', style: 'padding:4px' }, days.map(d => h('div', { class: 'rrow two', style: '--w:' + Math.round(d[1] / dm * 100) + '%' },
         h('span', { class: 'nm' }, fmtDay(d[0]).slice(0, 3) + ', ' + fmtShort(parseYmd(d[0]))), h('span', { class: 'jm' }, num(d[1]))))));
     }
   }
@@ -836,8 +1015,8 @@ function renderRekap() {
   if (!ord.length) p.append(emptyBox('Belum ada pesanan pada periode ini', 'Pesanan dihitung menurut tanggal diambil.', null));
   else {
     const done = ord.filter(o => o.status === 'selesai').length, oby = new Map();
-    ord.forEach(o => o.items.forEach(i => oby.set(i.roti, (oby.get(i.roti) || 0) + i.jumlah)));
-    const orows = Array.from(oby.entries()).sort((a, b) => b[1] - a[1]), om = orows.length ? orows[0][1] : 1;
+    ord.forEach(o => o.items.forEach(i => { const k = lineKey(i); const a = oby.get(k) || [lineLabel(i), 0]; a[1] += i.jumlah; oby.set(k, a); }));
+    const orows = Array.from(oby.values()).sort((a, b) => b[1] - a[1]), om = orows.length ? orows[0][1] : 1;
     p.append(h('div', { class: 'stat' }, h('span', { class: 'badge' }, ord.length + ' pesanan'), h('span', { class: 'badge ok' }, done + ' selesai'), ord.length - done ? h('span', { class: 'badge warn' }, (ord.length - done) + ' belum selesai') : null));
     p.append(h('div', { class: 'card', style: 'padding:4px' }, orows.map(x => h('div', { class: 'rrow two', style: '--w:' + Math.round(x[1] / om * 100) + '%' }, h('span', { class: 'nm' }, x[0]), h('span', { class: 'jm' }, num(x[1]))))));
   }
@@ -873,6 +1052,38 @@ function renderRoti() {
     h('div', { class: 'acts' },
       ib('pencil', (r.harga ? 'Ubah harga ' : 'Isi harga ') + r.nama, () => editHarga(r)),
       ib('trash', 'Hapus roti ' + r.nama, () => delRoti(r)))))));
+  renderSatuan(p);
+}
+function renderSatuan(p) {
+  p.append(h('h3', null, 'Satuan pesanan'));
+  if (S.legacy) {
+    p.append(emptyBox('Satuan belum aktif', 'Google Sheets masih memakai Code.gs lama. Tempel Code.gs terbaru di Apps Script, lalu Deploy versi baru. Sementara itu semua pesanan dihitung per buah.', null));
+    return;
+  }
+  const nama = h('input', { class: 'in', id: 's-nama', type: 'text', maxlength: '30', autocomplete: 'off', placeholder: 'Contoh: Loyang' });
+  const isi = h('input', { type: 'checkbox', id: 's-isi' });
+  const err = h('p', { class: 'derr', role: 'alert', hidden: true });
+  const btn = h('button', { class: 'ib primary', type: 'submit', 'aria-label': 'Tambah satuan', title: 'Tambah satuan' }, icon('plus'));
+  const form = h('form', { novalidate: true },
+    h('div', { class: 'addrow2' }, h('div', { class: 'field' }, h('label', { for: 's-nama' }, 'Satuan baru'), nama), btn),
+    h('label', { class: 'chk', for: 's-isi' }, isi, 'Perlu isi (contoh: 1 dus isi 2)'), err);
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault(); const n = clean(nama.value, 30);
+    const fail = m => { err.textContent = m; err.hidden = false; };
+    if (!n) return fail('Isi nama satuan dulu.');
+    if (S.units.some(u => key(u.nama) === key(n))) return fail('Satuan "' + n + '" sudah ada.');
+    err.hidden = true; btn.disabled = true;
+    try { await mutate('addSatuan', { nama: n, isi: isi.checked }); toast('Satuan ' + n + ' ditambahkan'); }
+    catch (e) { fail('Gagal: ' + e.message); btn.disabled = false; }
+  });
+  p.append(h('div', { class: 'card', style: 'padding:12px' }, form));
+  p.append(h('div', { class: 'card', style: 'margin-top:8px' }, S.units.map(u => h('div', { class: 'entry' },
+    h('div', { class: 'l' }, h('b', null, u.nama), h('span', null, isBase(u.nama) ? 'Satuan dasar, tidak bisa dihapus' : u.isi ? 'Memakai isi' : 'Tanpa isi')),
+    isBase(u.nama) ? null : h('div', { class: 'acts' }, ib('trash', 'Hapus satuan ' + u.nama, () => delSatuan(u)))))));
+}
+function delSatuan(u) {
+  ask({ title: 'Hapus satuan ' + u.nama + '?', body: h('p', null, 'Satuan ini hilang dari pilihan. Pesanan dan catatan lama tidak ikut terhapus.'), ok: 'Ya, hapus', danger: true,
+    action: async () => { await mutate('deleteSatuan', { id: u.id }); toast('Satuan ' + u.nama + ' dihapus'); } });
 }
 function editHarga(r) {
   const inp = h('input', { class: 'in', id: 'h-harga', type: 'number', inputmode: 'numeric', min: '0', step: '500', value: r.harga ? String(r.harga) : '' });
@@ -900,10 +1111,11 @@ function renderRemind(force) {
   const c = cdInfo(first);
   box.className = 'chat' + (late ? ' late' : '');
   box.setAttribute('aria-label', list.length + ' pesanan mendekati deadline. ' + first.pelanggan + ', ' + c.text + '. Ketuk untuk membuka tab Pesanan.');
-  box.replaceChildren(icon('bell'),
+  const kids = [icon('bell'),
     h('span', { class: 't' }, h('b', null, first.pelanggan), ' · ' + itemsText(first)),
-    h('span', { class: 'r', 'data-cd': first.id }, c.text),
-    list.length > 1 ? h('span', { class: 'more' }, '+' + (list.length - 1)) : null);
+    h('span', { class: 'r', 'data-cd': first.id }, c.text)];
+  if (list.length > 1) kids.push(h('span', { class: 'more' }, '+' + (list.length - 1)));
+  box.replaceChildren.apply(box, kids);
   box.hidden = false;
 }
 $('#remind').addEventListener('click', () => { S.filter = 'aktif'; if (S.tab === 'pesanan') { renderPesanan(); window.scrollTo(0, 0); } else go('pesanan'); });
@@ -958,12 +1170,13 @@ function renderNet() {
   if (S.offline && S.hasData) { n.hidden = false; n.textContent = S.offline + ' Menampilkan data terakhir' + (S.updatedAt ? ' (pukul ' + hm(new Date(S.updatedAt)) + ')' : '') + '. Perubahan akan dikirim setelah tersambung.'; }
   else n.hidden = true;
 }
-const RENDER = { produksi: renderProduksi, pesanan: renderPesanan, rekap: renderRekap, roti: renderRoti };
-function renderAll() { RENDER[S.tab](); renderNet(); renderRemind(true); }
+const RENDER = { produksi: renderProduksi, pesanan: renderPesanan, kalender: renderKalender, rekap: renderRekap, roti: renderRoti };
+function renderAll() { if (S.tab !== 'produksi') setFloat(false); RENDER[S.tab](); renderNet(); renderRemind(true); }
 function go(tab) {
   S.tab = tab;
   document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   Object.keys(RENDER).forEach(k => { $('#panel-' + k).hidden = k !== tab; });
+  if (tab !== 'produksi') setFloat(false);
   RENDER[tab](); renderRemind(true); window.scrollTo(0, 0);
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
