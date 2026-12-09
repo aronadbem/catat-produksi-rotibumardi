@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="oranye" data-mode="terang" data-style="classic" data-accent="limau">
+<html lang="id" data-theme="oranye" data-mode="terang" data-style="classic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,9 +15,189 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-<script>try{var t=JSON.parse(localStorage.getItem('rbm-theme'));if(t)document.documentElement.setAttribute('data-theme',t);var m=JSON.parse(localStorage.getItem('rbm-mode'));if(m)document.documentElement.setAttribute('data-mode',m);var y=JSON.parse(localStorage.getItem('rbm-style'));if(y)document.documentElement.setAttribute('data-style',y);var a=JSON.parse(localStorage.getItem('rbm-accent'));if(a)document.documentElement.setAttribute('data-accent',a);}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>try{var t=JSON.parse(localStorage.getItem('rbm-theme'));if(t)document.documentElement.setAttribute('data-theme',t);var m=JSON.parse(localStorage.getItem('rbm-mode'));if(m)document.documentElement.setAttribute('data-mode',m);var y=JSON.parse(localStorage.getItem('rbm-style'));if(y==='modern')y='Modern';if(y)document.documentElement.setAttribute('data-style',y);}catch(e){}</script>
 <script src="config.js"></script>
+<script>
+/* design-Modern: modul preferensi. Tanpa dependensi.
+   Pakai: const prefs = ModernPrefs.create({ storage: ModernPrefs.localAdapter('nama-app') });
+          prefs.load().then(prefs.apply);  prefs.set({accent:'safir'}); prefs.reset(); */
+(function (root) {
+  var DEFAULTS = {
+    theme: 'system',            // 'light' | 'dark' | 'system'
+    accent: 'zamrud',           // 'zamrud' | 'safir' | 'rubi' | 'custom'
+    customAccent: '#7C3AED',    // dipakai bila accent === 'custom'
+    density: 'nyaman',          // 'padat' | 'nyaman' | 'lega'
+    radius: 'sedang',           // 'tajam' | 'sedang' | 'bulat'
+    fontsize: 'sedang',         // 'kecil' | 'sedang' | 'besar'
+    shell: 'floating',          // 'floating' | 'rata'
+    nav: 'kiri',                // 'kiri' | 'bawah'
+    motion: 'normal',           // 'normal' | 'reduce'
+    widgets: []                 // [{id, visible, size:'s'|'m'|'l'}] urutan = urutan tampil
+  };
+  var ALLOWED = {
+    theme: ['light', 'dark', 'system'], accent: ['zamrud', 'safir', 'rubi', 'custom'],
+    density: ['padat', 'nyaman', 'lega'], radius: ['tajam', 'sedang', 'bulat'],
+    fontsize: ['kecil', 'sedang', 'besar'], shell: ['floating', 'rata'],
+    nav: ['kiri', 'bawah'], motion: ['normal', 'reduce']
+  };
+
+  function hexToRgb(h) {
+    h = String(h).replace('#', '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16); });
+  }
+  function rgbToHex(r) {
+    return '#' + r.map(function (v) {
+      return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    }).join('').toUpperCase();
+  }
+  function lum(rgb) {
+    var c = rgb.map(function (v) {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrast(a, b) {
+    var la = lum(a), lb = lum(b);
+    if (la < lb) { var t = la; la = lb; lb = t; }
+    return (la + 0.05) / (lb + 0.05);
+  }
+  function mix(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+
+  /* Pengaman kontras: aksen harus terbaca (>= 3:1) terhadap permukaan tema aktif.
+     Jika kurang, geser aksen ke arah kontras sampai lolos. */
+  function safeAccent(hex, isDark) {
+    var rgb = hexToRgb(hex) || hexToRgb(DEFAULTS.customAccent);
+    var surface = isDark ? [10, 10, 11] : [255, 255, 255];
+    var target = isDark ? [255, 255, 255] : [0, 0, 0];
+    var i = 0;
+    while (contrast(rgb, surface) < 3 && i++ < 40) rgb = mix(rgb, target, 0.06);
+    var onAccent = contrast(rgb, [255, 255, 255]) >= contrast(rgb, [0, 0, 0]) ? '#FFFFFF' : '#000000';
+    var soft = rgbToHex(mix(surface, rgb, isDark ? 0.18 : 0.12));
+    return { accent: rgbToHex(rgb), soft: soft, on: onAccent };
+  }
+
+  function sanitize(p) {
+    var out = {}, k;
+    for (k in DEFAULTS) out[k] = DEFAULTS[k];
+    p = p || {};
+    for (k in ALLOWED) if (ALLOWED[k].indexOf(p[k]) > -1) out[k] = p[k];
+    if (hexToRgb(p.customAccent)) out.customAccent = rgbToHex(hexToRgb(p.customAccent));
+    if (Array.isArray(p.widgets)) {
+      out.widgets = p.widgets.filter(function (w) { return w && typeof w.id === 'string'; })
+        .map(function (w) {
+          return { id: w.id, visible: w.visible !== false, size: ['s', 'm', 'l'].indexOf(w.size) > -1 ? w.size : 'm' };
+        });
+    }
+    return out;
+  }
+
+  function isDarkNow(p) {
+    if (p.theme === 'dark') return true;
+    if (p.theme === 'light') return false;
+    return !!(root.matchMedia && root.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  function apply(p) {
+    var el = root.document.documentElement, dark = isDarkNow(p);
+    el.setAttribute('data-a-theme', dark ? 'dark' : 'light');
+    el.setAttribute('data-a-accent', p.accent);
+    el.setAttribute('data-a-density', p.density);
+    el.setAttribute('data-a-radius', p.radius);
+    el.setAttribute('data-a-fontsize', p.fontsize);
+    el.setAttribute('data-a-shell', p.shell);
+    el.setAttribute('data-a-nav', p.nav);
+    el.setAttribute('data-a-motion', p.motion);
+    var props = ['--a-accent', '--a-accent-soft', '--a-on-accent'];
+    if (p.accent === 'custom') {
+      var s = safeAccent(p.customAccent, dark);
+      el.style.setProperty('--a-accent', s.accent);
+      el.style.setProperty('--a-accent-soft', s.soft);
+      el.style.setProperty('--a-on-accent', s.on);
+    } else {
+      props.forEach(function (n) { el.style.removeProperty(n); });
+    }
+  }
+
+  /* Penyimpanan: adapter { get(): Promise<string|null>, set(str): Promise } */
+  function localAdapter(key) {
+    return {
+      get: function () { try { return Promise.resolve(root.localStorage.getItem(key)); } catch (e) { return Promise.resolve(null); } },
+      set: function (s) { try { root.localStorage.setItem(key, s); } catch (e) { /* hanya sesi */ } return Promise.resolve(); }
+    };
+  }
+  function memoryAdapter() {
+    var v = null;
+    return { get: function () { return Promise.resolve(v); }, set: function (s) { v = s; return Promise.resolve(); } };
+  }
+  /* Apps Script: panggil fungsi server getPrefs()/setPrefs(str) yang memakai PropertiesService.getUserProperties() */
+  function appsScriptAdapter() {
+    return {
+      get: function () {
+        return new Promise(function (res) {
+          root.google.script.run.withSuccessHandler(res).withFailureHandler(function () { res(null); }).getPrefs();
+        });
+      },
+      set: function (s) {
+        return new Promise(function (res) {
+          root.google.script.run.withSuccessHandler(res).withFailureHandler(res).setPrefs(s);
+        });
+      }
+    };
+  }
+
+  function create(opts) {
+    opts = opts || {};
+    var storage = opts.storage || memoryAdapter();
+    var state = sanitize(opts.defaults);
+    var listeners = [];
+    function emit() { apply(state); listeners.forEach(function (f) { f(state); }); }
+    var api = {
+      get: function () { return state; },
+      load: function () {
+        return storage.get().then(function (raw) {
+          try { state = sanitize(raw ? JSON.parse(raw) : opts.defaults); } catch (e) { state = sanitize(opts.defaults); }
+          emit(); return state;
+        });
+      },
+      set: function (patch) {
+        var next = {}, k;
+        for (k in state) next[k] = state[k];
+        for (k in patch) next[k] = patch[k];
+        state = sanitize(next); emit();
+        return storage.set(JSON.stringify(state));
+      },
+      reset: function () { state = sanitize(opts.defaults); emit(); return storage.set(JSON.stringify(state)); },
+      exportJSON: function () { return JSON.stringify(state, null, 2); },
+      importJSON: function (str) {
+        var parsed; try { parsed = JSON.parse(str); } catch (e) { return false; }
+        if (!parsed || typeof parsed !== 'object') return false;
+        state = sanitize(parsed); emit(); storage.set(JSON.stringify(state)); return true;
+      },
+      onChange: function (f) { listeners.push(f); },
+      apply: function () { apply(state); }
+    };
+    if (root.matchMedia) {
+      var mq = root.matchMedia('(prefers-color-scheme: dark)');
+      var h = function () { if (state.theme === 'system') emit(); };
+      if (mq.addEventListener) mq.addEventListener('change', h);
+    }
+    return api;
+  }
+
+  root.ModernPrefs = {
+    create: create, sanitize: sanitize, safeAccent: safeAccent, contrast: contrast,
+    localAdapter: localAdapter, memoryAdapter: memoryAdapter, appsScriptAdapter: appsScriptAdapter,
+    DEFAULTS: DEFAULTS
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+window.Modern = ModernPrefs.create({ storage: ModernPrefs.localAdapter('rbm-Modern'), defaults: { theme: 'light', accent: 'zamrud', widgets: [
+  { id: 'ringkasan', visible: true, size: 'l' }, { id: 'produksi', visible: true, size: 'm' }, { id: 'harian', visible: true, size: 'm' }, { id: 'pesanan', visible: true, size: 'm' }] } });
+Modern.load();
+</script>
 <style>
 /*
   Arah desain (Design Read): alat catat harian untuk toko roti, ringkas dan hangat dari warna logo
@@ -259,7 +439,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .swatch { position: relative; }
 .swatch input { position: absolute; opacity: 0; inset: 0; margin: 0; }
 .swatch .sw { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); font: 600 14.5px var(--f-body); }
-.swatch .sw i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.swatch .sw i { width: 18px; height: 18px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px #00000033; }
 .swatch input:checked + .sw { border-color: var(--accent); background: var(--soft); }
 .swatch input:focus-visible + .sw { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sumlist { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -330,110 +510,188 @@ nav.tabs .wrap { pointer-events: auto; display: grid; grid-template-columns: rep
 @media (prefers-reduced-motion: reduce) { .toast, .switch .knob, .switch .knob::after { transition: none; } }
 @media (max-width: 380px) { .pico { display: none; } .brand span { display: none; } .addrow { grid-template-columns: minmax(0, 1fr) 84px 44px; } }
 
-/* ============ Gaya Modern (aron-design): rangka gelap, panel membulat, kartu pastel, aksen limau ============ */
-:root[data-style="modern"] {
-  --f-display: "Outfit", system-ui, sans-serif; --f-body: "Outfit", system-ui, sans-serif;
-  --bg: #e8e7f1; --surface: #FFFFFF; --ink: #15151F; --muted: #55556B; --line: #E4E3EE; --field: #F4F3FA;
-  --accent: #C9F26B; --accent-ink: #15151F; --accent-text: #15151F; --soft: #E9E7F3;
-  --p1: #F1F0F8; --p2: #F1F0F8; --p3: #F1F0F8; --p4: #F1F0F8; --rail: #15151F;
+/* ============ Gaya Modern (design-Modern): shell floating, kartu beraksen, dua tema, tiga aksen ============ */
+:root[data-style="Modern"] {
+  --a-canvas: #EEF1F6; --a-surface: #FFFFFF; --a-surface-2: #F4F6FA; --a-border: #E3E7EE;
+  --a-text: #0B0F1A; --a-text-2: #4A5262; --a-text-3: #626A7C;
+  --a-ok: #12805C; --a-warn: #9A6200; --a-bad: #B42318;
+  --a-accent: #0A7F5A; --a-accent-soft: #E2F3EB; --a-on-accent: #FFFFFF;
+  --a-shadow: 0 24px 60px -20px rgba(15,23,42,.28), 0 2px 8px rgba(15,23,42,.06);
+  --a-gap: 16px; --a-pad: 20px; --a-ctl: 44px; --a-r-shell: 28px; --a-r-card: 20px; --a-r-ctl: 12px;
+  --a-ease: cubic-bezier(.2,.7,.2,1); --a-dur: 200ms; --a-zoom: 1; --a-margin: clamp(8px, 2vw, 24px);
   color-scheme: light;
 }
-:root[data-style="modern"][data-accent="ungu"] { --accent: #B9A4FF; }
-:root[data-style="modern"][data-accent="oranye"] { --accent: #FFA45C; }
-:root[data-style="modern"][data-accent="biru"] { --accent: #7DB4FF; }
-:root[data-style="modern"][data-mode="gelap"] {
-  --bg: #000000; --surface: #0A0A0A; --ink: #F5F5F5; --muted: #A3A3B0; --line: #1F1F1F; --field: #141414; --accent-text: var(--accent); --soft: #242424;
-  --p1: #141414; --p2: #141414; --p3: #141414; --p4: #141414; --rail: #1C1C1C; color-scheme: dark;
+:root[data-style="Modern"][data-a-theme="dark"] {
+  --a-canvas: #000000; --a-surface: #0A0A0B; --a-surface-2: #141416; --a-border: #2A2A2F;
+  --a-text: #F5F6F8; --a-text-2: #A1A5B0; --a-text-3: #7F8390;
+  --a-ok: #3DDC97; --a-warn: #FFB84D; --a-bad: #FF6B6B; --a-shadow: none; color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-style="modern"][data-mode="otomatis"] {
-    --bg: #000000; --surface: #0A0A0A; --ink: #F5F5F5; --muted: #A3A3B0; --line: #1F1F1F; --field: #141414; --accent-text: var(--accent); --soft: #242424;
-    --p1: #141414; --p2: #141414; --p3: #141414; --p4: #141414; --rail: #1C1C1C; color-scheme: dark;
-  }
+:root[data-style="Modern"][data-a-accent="zamrud"] { --a-accent: #0A7F5A; --a-accent-soft: #E2F3EB; --a-on-accent: #FFFFFF; }
+:root[data-style="Modern"][data-a-accent="safir"] { --a-accent: #2B4BF2; --a-accent-soft: #E6EBFF; --a-on-accent: #FFFFFF; }
+:root[data-style="Modern"][data-a-accent="rubi"] { --a-accent: #C8102E; --a-accent-soft: #FCE8EB; --a-on-accent: #FFFFFF; }
+:root[data-style="Modern"][data-a-theme="dark"][data-a-accent="zamrud"] { --a-accent: #2FE0A0; --a-accent-soft: #0B2A20; --a-on-accent: #00140C; }
+:root[data-style="Modern"][data-a-theme="dark"][data-a-accent="safir"] { --a-accent: #7690FF; --a-accent-soft: #0D1330; --a-on-accent: #000A33; }
+:root[data-style="Modern"][data-a-theme="dark"][data-a-accent="rubi"] { --a-accent: #FF5A6A; --a-accent-soft: #2A0A0F; --a-on-accent: #1A0003; }
+:root[data-style="Modern"][data-a-density="padat"] { --a-gap: 10px; --a-pad: 14px; }
+:root[data-style="Modern"][data-a-density="lega"] { --a-gap: 24px; --a-pad: 28px; --a-ctl: 48px; }
+:root[data-style="Modern"][data-a-radius="tajam"] { --a-r-shell: 14px; --a-r-card: 10px; --a-r-ctl: 6px; }
+:root[data-style="Modern"][data-a-radius="bulat"] { --a-r-shell: 36px; --a-r-card: 28px; --a-r-ctl: 16px; }
+:root[data-style="Modern"][data-a-fontsize="kecil"] { --a-zoom: .875; }
+:root[data-style="Modern"][data-a-fontsize="besar"] { --a-zoom: 1.125; }
+:root[data-style="Modern"][data-a-motion="reduce"] { --a-dur: 0ms; }
+@media (prefers-reduced-motion: reduce) { :root[data-style="Modern"] { --a-dur: 0ms; } }
+/* peta ke token aplikasi: di dalam kartu --ink/--muted/--line/--field mengikuti permukaan kartu */
+:root[data-style="Modern"][data-theme][data-mode] {
+  --f-display: "Figtree", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; --f-body: "Figtree", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --bgc: var(--a-canvas); --bg: var(--a-canvas);
+  --surface: var(--a-surface-2); --ink: var(--a-text); --muted: var(--a-text-2); --line: var(--a-border); --field: var(--a-surface); --soft: var(--a-accent-soft);
+  --accent: var(--a-accent); --accent-ink: var(--a-on-accent); --accent-text: var(--a-accent);
+  --warn-bg: color-mix(in srgb, var(--a-warn) 14%, var(--a-surface)); --warn-ink: var(--a-warn); --warn-line: var(--a-warn);
+  --bad-bg: color-mix(in srgb, var(--a-bad) 12%, var(--a-surface)); --bad-ink: var(--a-bad);
+  --ok-bg: color-mix(in srgb, var(--a-ok) 12%, var(--a-surface)); --ok-ink: var(--a-ok);
 }
-[data-style="modern"] body { padding: max(8px, env(safe-area-inset-top, 0px)) 8px 8px; }
-[data-style="modern"] .panel { max-width: 600px; margin: 0 auto; min-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px)); background: var(--surface); border-radius: 30px; box-shadow: 0 8px 30px rgba(21,21,31,.08); }
-:root[data-style="modern"][data-mode="gelap"] .panel { box-shadow: none; }
-@media (prefers-color-scheme: dark) { :root[data-style="modern"][data-mode="otomatis"] .panel { box-shadow: none; } }
-[data-style="modern"] .panel .wrap { padding-left: 14px; padding-right: 14px; }
-[data-style="modern"] .top { position: static; background: transparent; border: 0; padding-top: 4px; }
-[data-style="modern"] .brand b { letter-spacing: -.01em; }
-[data-style="modern"] .brand b em { background: var(--accent); color: var(--accent-ink); padding: 0 .2em; border-radius: .3em; }
-[data-style="modern"] h2 { font-size: 22px; letter-spacing: -.02em; }
-[data-style="modern"] :focus-visible { outline-color: var(--ink); }
-[data-style="modern"] .btn { border-color: transparent; background: var(--field); border-radius: 999px; }
-[data-style="modern"] .btn.primary { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] .btn.done { background: var(--ok-bg); color: var(--ok-ink); }
-[data-style="modern"] .btn.danger { background: transparent; border-color: var(--bad-ink); }
-[data-style="modern"] .ib { border-radius: 50%; border-color: transparent; background: var(--field); }
-[data-style="modern"] .ib.primary { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] .ib.ghost { background: transparent; }
-[data-style="modern"] .daterow .ib, [data-style="modern"] .period .ib { border-radius: 22px; }
-[data-style="modern"] .in { background: var(--field); border-color: transparent; border-radius: 999px; padding: 0 16px; }
-[data-style="modern"] select.in { padding-right: 10px; }
-[data-style="modern"] .step { border-radius: 50%; border-color: transparent; background: var(--surface); }
-[data-style="modern"] .step.plus { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] .qty { color: var(--ink); }
-[data-style="modern"] .prow.on .qty, [data-style="modern"] .oline.on .qty { color: var(--ink); }
-[data-style="modern"] .oline { border: 0; border-radius: 22px; }
-[data-style="modern"] .plist { background: var(--field); border: 0; border-radius: 22px; }
-[data-style="modern"] .prow { border-bottom-color: var(--line); }
-[data-style="modern"] .oline { background: var(--p4); }
-[data-style="modern"] .prow.on { box-shadow: inset 4px 0 0 var(--ink); }
-[data-style="modern"] .oline.on { box-shadow: inset 0 0 0 2px var(--ink); }
-[data-style="modern"] .pico { background: var(--surface); border-radius: 50%; }
-[data-style="modern"] .prow.on .qty { color: var(--ink); }
-[data-style="modern"] .pico svg { fill: var(--ink); }
-[data-style="modern"] .upill { background: var(--surface); }
-[data-style="modern"] .card { border: 0; border-radius: 22px; background: var(--field); }
-[data-style="modern"] .entry { border-bottom-color: var(--line); }
-[data-style="modern"] .empty { border-radius: 22px; background: var(--field); border-color: var(--line); }
-[data-style="modern"] .order { border: 0; border-radius: 22px; }
-[data-style="modern"] .order:nth-of-type(4n+1) { background: var(--p1); }
-[data-style="modern"] .order:nth-of-type(4n+2) { background: var(--p2); }
-[data-style="modern"] .order:nth-of-type(4n+3) { background: var(--p3); }
-[data-style="modern"] .order:nth-of-type(4n) { background: var(--p4); }
-[data-style="modern"] .order.soon { box-shadow: inset 0 0 0 2px var(--warn-line); }
-[data-style="modern"] .order.late { box-shadow: inset 0 0 0 2px var(--bad-ink); }
-[data-style="modern"] .badge { background: var(--surface); }
-[data-style="modern"] .badge.warn { background: var(--warn-bg); } [data-style="modern"] .badge.bad { background: var(--bad-bg); } [data-style="modern"] .badge.ok { background: var(--ok-bg); }
-[data-style="modern"] .datecard { border: 0; border-radius: 24px; background: var(--p4); }
-[data-style="modern"] .datecard .dlabel { color: var(--muted); }
-[data-style="modern"] .datecard .dcal { color: var(--ink); }
-[data-style="modern"] .pastnote { border-radius: 18px; background: var(--p3); }
-[data-style="modern"] .chat { border-color: transparent; border-radius: 999px; }
-[data-style="modern"] .chip span, [data-style="modern"] .fchip { border-color: transparent; background: var(--field); border-radius: 999px; }
-[data-style="modern"] .chip input:checked + span, [data-style="modern"] .fchip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] .seg { background: var(--field); border-radius: 999px; }
-[data-style="modern"] .seg button { border-radius: 999px; }
-[data-style="modern"] .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-[data-style="modern"] .swatch .sw { border-radius: 999px; border-color: transparent; background: var(--field); }
-[data-style="modern"] .swatch input:checked + .sw { background: var(--accent); border-color: var(--ink); color: var(--accent-ink); }
-[data-style="modern"] .cal { border: 0; border-radius: 22px; background: var(--field); }
-[data-style="modern"] .cd { border-radius: 16px; }
-[data-style="modern"] .cd[aria-pressed="true"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
-[data-style="modern"] .mk { background: var(--ink); }
-[data-style="modern"] .mk.late { background: var(--bad-ink); }
-[data-style="modern"] .mk.done { background: transparent; }
-[data-style="modern"] .mk.prod { background: var(--muted); }
-[data-style="modern"] .mk.more { background: none; }
-[data-style="modern"] .prodline { border: 0; border-radius: 999px; background: var(--p2); }
-[data-style="modern"] .rrow { border-radius: 14px; }
-[data-style="modern"] dialog { border-radius: 28px; }
-@media (max-width: 560px) { [data-style="modern"] dialog { border-radius: 28px 28px 0 0; } }
-[data-style="modern"] .toast { border-radius: 999px; }
-/* dock dan bar total berupa kapsul gelap */
-[data-style="modern"] nav.tabs .wrap { background: var(--rail); border-color: transparent; border-radius: 999px; }
-[data-style="modern"] .tab { color: #FFFFFFB8; border-radius: 999px; }
-[data-style="modern"] .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] nav.tabs :focus-visible, [data-style="modern"] .savebar :focus-visible { outline-color: #FFFFFF; }
-[data-style="modern"] .savebar { background: var(--rail); border-color: transparent; color: #FFFFFF; }
-[data-style="modern"] .savebar .tot { color: #FFFFFFB8; }
-[data-style="modern"] .savebar .tot b { color: #FFFFFF; }
-[data-style="modern"] .savestat.bad { color: #FFB4A8; }
-[data-style="modern"] .savebar .btn.primary { background: var(--accent); color: var(--accent-ink); }
-[data-style="modern"] .savebar .ib.tog { --slash: var(--rail); background: #FFFFFF1F; color: #FFFFFF; border-color: transparent; }
-[data-style="modern"] .savebar .ib.tog[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+:root[data-style="Modern"] { background-color: var(--a-canvas); }
+[data-style="Modern"] body { background: var(--a-canvas); color: var(--a-text); zoom: var(--a-zoom); transition: background var(--a-dur) var(--a-ease), color var(--a-dur) var(--a-ease); }
+/* shell */
+[data-style="Modern"] .panel { margin: max(var(--a-margin), env(safe-area-inset-top, 0px)) var(--a-margin) var(--a-margin); min-height: calc((100dvh - 2 * var(--a-margin)) / var(--a-zoom)); background: var(--a-surface); border: 1px solid var(--a-border); border-radius: var(--a-r-shell); box-shadow: var(--a-shadow); }
+:root[data-style="Modern"][data-a-shell="rata"] .panel { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: calc(100dvh / var(--a-zoom)); }
+[data-style="Modern"] .panel .wrap { padding-left: 14px; padding-right: 14px; }
+[data-style="Modern"] .top { position: static; background: transparent; border: 0; padding-top: 6px; }
+[data-style="Modern"] .brand b em { background: var(--accent); color: var(--accent-ink); padding: 0 .22em; border-radius: .3em; }
+[data-style="Modern"] .brand span { color: var(--muted); }
+[data-style="Modern"] .top .ib { width: auto; min-width: var(--a-ctl); padding: 0 12px; gap: 6px; font: 600 14px var(--f-body); }
+.top .ib .lbl { display: none; }
+@media (min-width: 440px) { [data-style="Modern"] .top .ib .lbl { display: inline; } }
+[data-style="Modern"] main { padding-top: 14px; }
+[data-style="Modern"] h2 { font-size: 1.375rem; letter-spacing: -.02em; }
+[data-style="Modern"] h3 { font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; margin: calc(var(--a-gap) + 8px) 0 10px; }
+/* kontrol: pill hanya untuk chip, toggle, segmented */
+[data-style="Modern"] .btn { min-height: var(--a-ctl); border: 1px solid var(--a-border); background: var(--a-surface); color: var(--ink); border-radius: var(--a-r-ctl); transition: background var(--a-dur) var(--a-ease), transform var(--a-dur) var(--a-ease); }
+[data-style="Modern"] .btn:active { transform: scale(.98); }
+[data-style="Modern"] .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+[data-style="Modern"] .btn.done { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+[data-style="Modern"] .btn.danger { background: transparent; color: var(--bad-ink); border-color: var(--bad-ink); }
+[data-style="Modern"] .ib { border-radius: var(--a-r-ctl); border: 1px solid var(--a-border); background: var(--a-surface); color: var(--ink); width: var(--a-ctl); height: var(--a-ctl); }
+[data-style="Modern"] .ib.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+[data-style="Modern"] .in { background: var(--a-surface); border: 1px solid var(--a-border); border-radius: var(--a-r-ctl); min-height: var(--a-ctl); color: var(--ink); }
+[data-style="Modern"] .step { border-radius: var(--a-r-ctl); border: 1px solid var(--a-border); background: var(--a-surface); color: var(--ink); }
+[data-style="Modern"] .step.plus { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+[data-style="Modern"] .seg { background: var(--a-surface-2); border: 1px solid var(--a-border); border-radius: 999px; padding: 3px; }
+[data-style="Modern"] .seg button { border-radius: 999px; color: var(--muted); background: transparent; min-height: 40px; box-shadow: none; }
+[data-style="Modern"] .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+[data-style="Modern"] .chip span, [data-style="Modern"] .fchip { background: var(--a-surface-2); color: var(--ink); border: 1px solid var(--a-border); border-radius: 999px; }
+[data-style="Modern"] .chip input:checked + span, [data-style="Modern"] .fchip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+[data-style="Modern"] .badge { background: var(--a-surface); color: var(--ink); border: 1px solid var(--a-border); }
+[data-style="Modern"] .badge.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+[data-style="Modern"] .badge.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+[data-style="Modern"] .badge.bad { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+/* kartu: selisih permukaan + garis 1px, tanpa bayangan */
+[data-style="Modern"] .card, [data-style="Modern"] .plist, [data-style="Modern"] .cal, [data-style="Modern"] .datecard, [data-style="Modern"] .order, [data-style="Modern"] .prodline { background: var(--a-surface-2); color: var(--ink); border: 1px solid var(--a-border); border-radius: var(--a-r-card); box-shadow: none; }
+[data-style="Modern"] .card { padding: 4px 16px; }
+[data-style="Modern"] .card--focus { background: var(--accent); color: var(--accent-ink); border-color: transparent; padding: var(--a-pad); }
+[data-style="Modern"] .card--focus p { margin: 0; }
+[data-style="Modern"] .card--focus .kl { font-size: .875rem; font-weight: 600; opacity: .9; }
+[data-style="Modern"] .card--focus .kpi { font-size: clamp(1.75rem, 8vw, 2.5rem); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0; }
+[data-style="Modern"] .card--focus .kpi small { font-size: .5em; font-weight: 500; margin-left: .3em; opacity: .9; }
+[data-style="Modern"] .card--focus .ks { font-size: .875rem; opacity: .9; }
+:root[data-style="Modern"][data-a-theme="dark"] .card--focus { box-shadow: 0 0 40px -12px var(--accent); }
+[data-style="Modern"] .entry { border-bottom-color: var(--a-border); }
+[data-style="Modern"] .daterow { gap: 10px; }
+[data-style="Modern"] .daterow .ib, [data-style="Modern"] .period .ib { height: auto; }
+[data-style="Modern"] .datecard { padding: 12px 44px 12px 16px; }
+[data-style="Modern"] .datecard .dlabel, [data-style="Modern"] .datecard .dsub { color: var(--muted); }
+[data-style="Modern"] .datecard .dcal { color: var(--ink); }
+[data-style="Modern"] .datecard .tag, [data-style="Modern"] .agh .tag { background: var(--accent); color: var(--accent-ink); }
+[data-style="Modern"] .pastnote { margin-top: 12px; border-radius: var(--a-r-ctl); background: var(--a-surface-2); border: 1px solid var(--a-border); color: var(--ink); }
+[data-style="Modern"] .pastnote .btn { background: var(--accent); color: var(--accent-ink); border: 0; }
+[data-style="Modern"] .plist { margin-top: calc(var(--a-gap) + 4px); overflow: hidden; }
+[data-style="Modern"] .prow { padding: calc(var(--a-gap) - 2px) 14px calc(var(--a-gap) - 2px) 16px; border-bottom-color: var(--a-border); }
+[data-style="Modern"] .prow.on { box-shadow: inset 4px 0 0 var(--accent); }
+[data-style="Modern"] .pname .n { font-size: 1rem; font-weight: 600; }
+[data-style="Modern"] .qty { color: var(--ink); font-size: 1.25rem; }
+[data-style="Modern"] .upill { background: var(--a-accent-soft); color: var(--ink); }
+[data-style="Modern"] .day { color: var(--muted); margin: calc(var(--a-gap) + 4px) 0 8px; }
+[data-style="Modern"] .order { padding: calc(var(--a-pad) - 4px); margin-bottom: var(--a-gap); }
+[data-style="Modern"] .order.soon { box-shadow: inset 0 0 0 2px var(--warn-line); }
+[data-style="Modern"] .order.late { box-shadow: inset 0 0 0 2px var(--bad-ink); }
+[data-style="Modern"] .oline { background: var(--a-surface-2); border: 1px solid var(--a-border); border-radius: var(--a-r-card); }
+[data-style="Modern"] .oline.on { border-color: var(--accent); }
+[data-style="Modern"] .cal { padding: 8px; margin-top: 12px; }
+[data-style="Modern"] .cd { border-radius: var(--a-r-ctl); }
+[data-style="Modern"] .cd[aria-pressed="true"] { background: var(--a-accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+[data-style="Modern"] .mk { background: var(--accent); }
+[data-style="Modern"] .mk.late { background: var(--bad-ink); }
+[data-style="Modern"] .mk.done { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ok-ink); }
+[data-style="Modern"] .mk.prod { background: var(--muted); }
+[data-style="Modern"] .mk.more { background: none; }
+[data-style="Modern"] .legend { margin: 6px 6px 4px; padding-top: 10px; border-top: 1px solid var(--a-border); }
+[data-style="Modern"] .agh { margin: calc(var(--a-gap) + 6px) 0 10px; }
+[data-style="Modern"] .prodline { padding: 8px 14px 8px 16px; margin-bottom: 12px; }
+[data-style="Modern"] .empty { background: var(--a-surface-2); border: 1px dashed var(--a-border); border-radius: var(--a-r-card); color: var(--ink); }
+[data-style="Modern"] .empty .muted { color: var(--muted); }
+[data-style="Modern"] .notice { background: var(--a-surface-2); color: var(--ink); border: 1px solid var(--a-border); border-radius: var(--a-r-ctl); }
+[data-style="Modern"] .notice.bad { background: var(--bad-bg); color: var(--bad-ink); border-color: transparent; }
+[data-style="Modern"] .chat { border-radius: var(--a-r-ctl); }
+[data-style="Modern"] .wgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 var(--a-gap); align-items: start; }
+[data-style="Modern"] .wd { grid-column: span 6; min-width: 0; }
+[data-style="Modern"] .wd.w-s { grid-column: span 3; } [data-style="Modern"] .wd.w-l { grid-column: span 12; }
+[data-style="Modern"] .wd > h3:first-child { margin-top: var(--a-gap); }
+@media (max-width: 720px) { [data-style="Modern"] .wd, [data-style="Modern"] .wd.w-s, [data-style="Modern"] .wd.w-m, [data-style="Modern"] .wd.w-l { grid-column: span 12; } }
+/* dialog dan toast: lapisan terangkat */
+[data-style="Modern"] dialog { background: var(--a-surface); color: var(--ink); border: 1px solid var(--a-border); border-radius: var(--a-r-shell); box-shadow: var(--a-shadow); }
+@media (max-width: 560px) { [data-style="Modern"] dialog { border-radius: var(--a-r-shell) var(--a-r-shell) 0 0; } }
+[data-style="Modern"] dialog::backdrop { background: rgba(0,0,0,.45); }
+[data-style="Modern"] .swatch .sw { background: var(--a-surface-2); border: 1px solid var(--a-border); color: var(--ink); border-radius: var(--a-r-ctl); }
+[data-style="Modern"] .swatch input:checked + .sw { background: var(--a-accent-soft); border-color: var(--accent); }
+[data-style="Modern"] .toast { background: var(--a-text); color: var(--a-surface); border-radius: var(--a-r-ctl); }
+[data-style="Modern"] .toast.bad { background: var(--bad-ink); color: var(--a-surface); }
+/* dock (ponsel) dan rail (layar lebar) */
+[data-style="Modern"] nav.tabs .wrap { background: var(--a-surface); border: 1px solid var(--a-border); border-radius: 999px; box-shadow: var(--a-shadow); }
+[data-style="Modern"] .tab { color: var(--muted); border-radius: 999px; }
+[data-style="Modern"] .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+[data-style="Modern"] .savebar { background: var(--a-surface); border: 1px solid var(--a-border); box-shadow: var(--a-shadow); color: var(--ink); }
+[data-style="Modern"] .savebar .tot { color: var(--muted); }
+[data-style="Modern"] .savebar .tot b { color: var(--ink); }
+[data-style="Modern"] .savebar .btn { border-radius: 999px; min-height: 40px; }
+[data-style="Modern"] .savebar .ib { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--a-surface-2); }
+[data-style="Modern"] .savebar .ib.tog { --slash: var(--a-surface); color: var(--muted); }
+[data-style="Modern"] .savebar .ib.tog[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+@media (min-width: 721px) {
+  :root[data-style="Modern"][data-a-nav="kiri"] { --nav-h: 14px; }
+  :root[data-style="Modern"][data-a-nav="kiri"] .panel { padding-left: calc(68px + var(--a-gap) * 2); }
+  :root[data-style="Modern"][data-a-nav="kiri"] .float { padding-left: calc(68px + var(--a-gap) * 2 + var(--a-margin)); }
+  :root[data-style="Modern"][data-a-nav="kiri"] nav.tabs { left: calc(var(--a-margin) + var(--a-gap)); right: auto; top: calc(var(--a-margin) + var(--a-gap)); bottom: auto; padding: 0; }
+  :root[data-style="Modern"][data-a-nav="kiri"] nav.tabs .wrap { display: flex; flex-direction: column; align-items: center; width: 68px; height: auto; padding: 8px; gap: 6px; border-radius: var(--a-r-shell); box-shadow: none; background: var(--a-surface-2); }
+  :root[data-style="Modern"][data-a-nav="kiri"] .tab { position: relative; width: 52px; height: 52px; flex: none; font-size: 0; border-radius: var(--a-r-ctl); }
+  :root[data-style="Modern"][data-a-nav="kiri"] .tab:hover::after, :root[data-style="Modern"][data-a-nav="kiri"] .tab:focus-visible::after { content: attr(data-label); position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); background: var(--a-text); color: var(--a-surface); font: 600 13px var(--f-body); padding: 6px 10px; border-radius: 8px; white-space: nowrap; z-index: 5; }
+  [data-style="Modern"] .panel .wrap { max-width: 760px; }
+}
+/* panel Kustomisasi */
+.kfield { display: grid; gap: 6px; margin-block: 12px; }
+.klab { font-size: .8125rem; font-weight: 600; color: var(--muted); }
+.kfield .seg { display: flex; width: 100%; }
+.kfield .seg button { flex: 1; }
+.kcolors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.acsw { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 4px; border: 1px solid var(--line); border-radius: var(--a-r-ctl, 12px); background: var(--surface); color: var(--ink); font: 600 12.5px var(--f-body); cursor: pointer; }
+.acsw i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px #00000026; }
+.acsw[aria-pressed="true"], .acsw:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.acsw input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.knote { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); min-height: 1em; }
+.wrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto 56px; gap: 4px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.wrow.drag { background: var(--soft); border-radius: 12px; }
+.wrow .grip { touch-action: none; cursor: grab; }
+.wrow .wn { font-weight: 600; }
+.wrow .wsize { grid-column: 2 / -1; }
+.wrow .wsize .seg button { min-height: 36px; padding: 0 12px; }
+.tgl { position: relative; width: 56px; min-height: 44px; border: 0; background: transparent; cursor: pointer; }
+.tgl::before { content: ""; position: absolute; left: 6px; top: 50%; width: 44px; height: 26px; margin-top: -13px; border-radius: 999px; background: var(--line); transition: background var(--a-dur, 0ms); }
+.tgl::after { content: ""; position: absolute; left: 10px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--a-surface, #fff); transition: transform var(--a-dur, 0ms); box-shadow: 0 1px 3px #0004; }
+.tgl[aria-checked="true"]::before { background: var(--accent); }
+.tgl[aria-checked="true"]::after { transform: translateX(18px); background: var(--accent-ink); }
+.krow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.kjson { width: 100%; min-height: 84px; resize: vertical; padding: 10px 12px; font: 13px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); }
+.kbtns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -447,8 +705,8 @@ nav.tabs .wrap { pointer-events: auto; display: grid; grid-template-columns: rep
     </div>
     <div class="right">
       <div class="clock"><time id="clockT">--.--</time><span id="clockD"></span></div>
-      <button class="ib" id="btnSet" type="button" aria-label="Pengaturan" title="Pengaturan">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9v2H4zM17 6h3v2h-3zM15 4h2v6h-2zM4 11h3v2H4zM11 11h9v2h-9zM9 9h2v6H9zM4 16h9v2H4zM17 16h3v2h-3zM15 14h2v6h-2z"/></svg>
+      <button class="ib" id="btnSet" type="button" aria-label="Pengaturan dan kustomisasi" title="Kustomisasi">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9v2H4zM17 6h3v2h-3zM15 4h2v6h-2zM4 11h3v2H4zM11 11h9v2h-9zM9 9h2v6H9zM4 16h9v2H4zM17 16h3v2h-3zM15 14h2v6h-2z"/></svg><span class="lbl">Kustomisasi</span>
       </button>
     </div>
   </div>
@@ -471,23 +729,23 @@ nav.tabs .wrap { pointer-events: auto; display: grid; grid-template-columns: rep
 
 <nav class="tabs" aria-label="Menu utama">
   <div class="wrap" role="tablist">
-    <button class="tab" role="tab" id="tab-produksi" data-tab="produksi" aria-selected="true" aria-controls="panel-produksi">
+    <button class="tab" role="tab" id="tab-produksi" data-tab="produksi" data-label="Produksi" aria-selected="true" aria-controls="panel-produksi">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path fill-rule="evenodd" d="M20 4h12v3H20zM15 6h3v1h16V6h3v18H15zm4 7h14v1.8H19zm0 4h14v1.8H19zm0 4h9v1.8h-9z"/></svg>
       Produksi
     </button>
-    <button class="tab" role="tab" id="tab-pesanan" data-tab="pesanan" aria-selected="false" aria-controls="panel-pesanan">
+    <button class="tab" role="tab" id="tab-pesanan" data-tab="pesanan" data-label="Pesanan" aria-selected="false" aria-controls="panel-pesanan">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path fill-rule="evenodd" d="M18 4h16v20l-2.7-1.8L28.7 24 26 22.2 23.3 24l-2.6-1.8L18 24zm4 6h8v1.8h-8zm0 4.5h8v1.8h-8z"/></svg>
       Pesanan
     </button>
-    <button class="tab" role="tab" id="tab-kalender" data-tab="kalender" aria-selected="false" aria-controls="panel-kalender">
+    <button class="tab" role="tab" id="tab-kalender" data-tab="kalender" data-label="Kalender" aria-selected="false" aria-controls="panel-kalender">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path fill-rule="evenodd" d="M19 3h2v2h10V3h2v2h1a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h1zM18 11v11h16V11zM21 14h3v3h-3z"/></svg>
       Kalender
     </button>
-    <button class="tab" role="tab" id="tab-rekap" data-tab="rekap" aria-selected="false" aria-controls="panel-rekap">
+    <button class="tab" role="tab" id="tab-rekap" data-tab="rekap" data-label="Rekap" aria-selected="false" aria-controls="panel-rekap">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path d="M16 15h6v9h-6zM23 6h6v18h-6zM30 11h6v13h-6z"/></svg>
       Rekap
     </button>
-    <button class="tab" role="tab" id="tab-roti" data-tab="roti" aria-selected="false" aria-controls="panel-roti">
+    <button class="tab" role="tab" id="tab-roti" data-tab="roti" data-label="Roti" aria-selected="false" aria-controls="panel-roti">
       <svg viewBox="0 0 52 28" aria-hidden="true"><path d="M14 18v-1.5C14 12 19.4 8 26 8s12 4 12 8.5V18z"/><path d="M14 19.5h24V23H14z"/></svg>
       Roti
     </button>
@@ -517,11 +775,13 @@ nav.tabs .wrap { pointer-events: auto; display: grid; grid-template-columns: rep
 const CFG = window.APP_CONFIG || {};
 const API_URL = String(CFG.API_URL || '').trim();
 const DEMO = !API_URL;
-const K = { data: 'rbm-data-v3', pending: 'rbm-pending-v2', theme: 'rbm-theme', mode: 'rbm-mode', auto: 'rbm-auto', style: 'rbm-style', accent: 'rbm-accent', seen: 'rbm-notified-v2', demo: 'rbm-demo-v2' };
+const K = { data: 'rbm-data-v3', pending: 'rbm-pending-v2', theme: 'rbm-theme', mode: 'rbm-mode', auto: 'rbm-auto', style: 'rbm-style', seen: 'rbm-notified-v2', demo: 'rbm-demo-v2' };
 const SESI = [{ n: 'Pagi', jam: '07:00' }, { n: 'Siang', jam: '12:00' }, { n: 'Sore', jam: '16:00' }, { n: 'Malam', jam: '19:00' }];
 const THEMES = [{ k: 'oranye', n: 'Oranye', c: '#BF5208' }, { k: 'cokelat', n: 'Cokelat', c: '#7A4A24' }, { k: 'hijau', n: 'Hijau', c: '#2B7447' }, { k: 'biru', n: 'Biru', c: '#1D5CB8' }];
-const STYLES = [{ k: 'classic', n: 'Classic' }, { k: 'modern', n: 'Modern' }];
-const ACCENTS = [{ k: 'limau', n: 'Limau', c: '#C9F26B' }, { k: 'ungu', n: 'Ungu', c: '#B9A4FF' }, { k: 'oranye', n: 'Oranye', c: '#FFA45C' }, { k: 'biru', n: 'Biru', c: '#7DB4FF' }];
+const STYLES = [{ k: 'classic', n: 'Classic' }, { k: 'Modern', n: 'Modern' }];
+const WDEF = { ringkasan: 'l', produksi: 'm', harian: 'm', pesanan: 'm' };
+function wlist() { const w = Modern.get().widgets.filter(x => WDEF[x.id]); Object.keys(WDEF).forEach(id => { if (!w.some(x => x.id === id)) w.push({ id: id, visible: true, size: WDEF[id] }); }); return w; }
+const WID = [{ id: 'ringkasan', n: 'Ringkasan' }, { id: 'produksi', n: 'Produksi' }, { id: 'harian', n: 'Per hari' }, { id: 'pesanan', n: 'Pesanan' }];
 const MODES = [{ k: 'terang', n: 'Terang' }, { k: 'gelap', n: 'Gelap' }, { k: 'otomatis', n: 'Ikut HP' }];
 const ROTI_AWAL = ['Roll Gulung', 'Mandarin Tankep', 'Bolu', 'Tart Mini', 'Brownies', 'Chiffon', 'Pelangi', 'Mocca', 'Marmer'];
 const DAY = 24 * 60 * 60 * 1000;
@@ -585,6 +845,8 @@ const IC = {
   plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
   chevL: 'M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z',
   chevD: 'M7 10l5 5 5-5z',
+  chevU: 'M7 14l5-5 5 5z',
+  grip: 'M9 5h2v2H9zM13 5h2v2h-2zM9 11h2v2H9zM13 11h2v2h-2zM9 17h2v2H9zM13 17h2v2h-2z',
   chevR: 'M8.6 5.4 10 4l8 8-8 8-1.4-1.4L15.2 12z',
   check: 'M9.5 16.2 5.3 12l-1.4 1.4 5.6 5.6L20.6 7.9 19.2 6.5z',
   undo: 'M12 5V2L7 6.5 12 11V8a5 5 0 1 1-5 5H5a7 7 0 1 0 7-8z',
@@ -603,11 +865,10 @@ const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dar
 function updateMeta() {
   const m = document.documentElement.getAttribute('data-mode'), t = THEMES.find(x => x.k === S.theme) || THEMES[0];
   const dark = m === 'gelap' || (m === 'otomatis' && darkMQ && darkMQ.matches);
-  const el = document.querySelector('meta[name="theme-color"]'); if (el) el.setAttribute('content', dark ? '#000000' : S.style === 'modern' ? '#E8E7F1' : t.c);
+  const el = document.querySelector('meta[name="theme-color"]'); if (el) el.setAttribute('content', S.style === 'Modern' ? (document.documentElement.getAttribute('data-a-theme') === 'dark' ? '#000000' : '#EEF1F6') : dark ? '#000000' : t.c);
 }
 function applyTheme(k) { const t = THEMES.find(x => x.k === k) || THEMES[0]; document.documentElement.setAttribute('data-theme', t.k); lsSet(K.theme, t.k); S.theme = t.k; updateMeta(); }
 function applyStyle(k) { const t = STYLES.find(x => x.k === k) || STYLES[0]; document.documentElement.setAttribute('data-style', t.k); lsSet(K.style, t.k); S.style = t.k; updateMeta(); }
-function applyAccent(k) { const t = ACCENTS.find(x => x.k === k) || ACCENTS[0]; document.documentElement.setAttribute('data-accent', t.k); lsSet(K.accent, t.k); S.accent = t.k; }
 function applyMode(k) { const m = MODES.find(x => x.k === k) || MODES[0]; document.documentElement.setAttribute('data-mode', m.k); lsSet(K.mode, m.k); S.mode = m.k; updateMeta(); }
 if (darkMQ && darkMQ.addEventListener) darkMQ.addEventListener('change', updateMeta);
 
@@ -719,7 +980,7 @@ const S = {
   calMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1), calSel: today(),
   hasData: false, loading: true, error: '', offline: '', updatedAt: 0,
   tab: 'produksi', theme: document.documentElement.getAttribute('data-theme') || 'oranye', mode: document.documentElement.getAttribute('data-mode') || 'terang',
-  style: document.documentElement.getAttribute('data-style') || 'classic', accent: document.documentElement.getAttribute('data-accent') || 'limau',
+  style: document.documentElement.getAttribute('data-style') || 'classic', 
   date: today(), dateManual: false,
   edits: {}, seq: {}, dirty: new Set(), saving: false, saveError: '', auto: lsGet(K.auto, true),
   filter: 'aktif', rekapMode: 'hari', rekapAnchor: new Date()
@@ -955,7 +1216,7 @@ function renderProduksi() {
     const row = h('div', { class: 'prow' + (L.jumlah ? ' on' : '') });
     const st = stepper(L.jumlah, name, v => { row.classList.toggle('on', v > 0); setLine(S.date, name, { jumlah: v }); });
     const up = S.legacy ? null : unitPicker(name, L.satuan, u => setLine(S.date, name, { satuan: u }));
-    row.append(h('span', { class: 'pico' }, svgEl('0 0 30 22', LOAF)),
+    row.append(
       h('div', { class: 'pname' }, h('span', { class: 'n' }, name), up, isExtra ? h('span', { class: 'sub' }, 'Tidak ada di daftar roti') : null), st.el);
     list.append(row);
   });
@@ -1125,10 +1386,10 @@ function renderKalender() {
     grid.append(h('button', { type: 'button', class: 'cd' + (d.getMonth() !== mo ? ' out' : '') + (v === today() ? ' today' : ''), 'aria-pressed': String(v === S.calSel), 'aria-label': lab, 'aria-current': v === today() ? 'date' : null, onclick: () => calPick(v) },
       h('span', { class: 'dn' }, String(d.getDate())), h('span', { class: 'marks' }, marks)));
   }
-  p.append(h('div', { class: 'cal' }, h('div', { class: 'wk', 'aria-hidden': 'true' }, WK.map(w => h('span', null, w))), grid));
   const dot = c => h('i', { class: 'mk ' + c });
-  p.append(h('div', { class: 'legend' },
-    h('span', null, dot(''), 'Pesanan'), h('span', null, dot('late'), 'Terlambat'), h('span', null, dot('done'), 'Selesai'), h('span', null, dot('prod'), 'Produksi')));
+  p.append(h('div', { class: 'cal' }, h('div', { class: 'wk', 'aria-hidden': 'true' }, WK.map(w => h('span', null, w))), grid,
+    h('div', { class: 'legend' },
+      h('span', null, dot(''), 'Pesanan'), h('span', null, dot('late'), 'Terlambat'), h('span', null, dot('done'), 'Selesai'), h('span', null, dot('prod'), 'Produksi'))));
 
   const sel = S.calSel, r = rel(sel);
   p.append(h('div', { class: 'agh' }, fmtDay(sel) + ', ' + fmtDate(sel), r ? h('span', { class: 'tag' }, r) : null));
@@ -1170,30 +1431,45 @@ function renderRekap() {
   const rows = Array.from(by.values()).sort((a, b) => b.jumlah - a.jumlah);
   const maxU = {}; rows.forEach(x => { maxU[key(x.satuan)] = Math.max(maxU[key(x.satuan)] || 1, x.jumlah); });
   const total = sumText(rows), omzet = rows.reduce((a, x) => a + x.omzet, 0), showO = omzet > 0;
-  p.append(h('h3', null, 'Produksi'));
-  if (!rows.length) p.append(emptyBox('Belum ada produksi pada periode ini', 'Catatan dari tab Produksi akan muncul di sini.', null));
-  else {
-    p.append(h('div', { class: 'card', style: 'padding:4px' },
-      rows.map(x => h('div', { class: 'rrow' + (showO ? '' : ' two'), style: '--w:' + Math.round(x.jumlah / maxU[key(x.satuan)] * 100) + '%' }, h('span', { class: 'nm' }, x.nama), h('span', { class: 'jm' }, num(x.jumlah)), showO ? h('span', { class: 'om' }, rp(x.omzet)) : null)),
-      h('div', { class: 'rrow sum' + (showO ? '' : ' two') }, h('span', null, 'Total'), h('span', { class: 'jm' }, total), showO ? h('span', { class: 'om' }, rp(omzet)) : null)));
-    if (!showO && rows.some(x => isBase(x.satuan))) p.append(h('p', { class: 'muted', style: 'margin-top:8px;font-size:14px' }, 'Isi harga di tab Roti agar omzet roti per buah ikut dihitung.'));
-    if (S.rekapMode !== 'hari') {
-      const per = new Map(); prod.filter(x => isBase(x.satuan)).forEach(x => per.set(x.tanggal, (per.get(x.tanggal) || 0) + x.jumlah));
-      const days = Array.from(per.entries()).sort((a, b) => a[0] < b[0] ? -1 : 1), dm = Math.max.apply(null, days.map(d => d[1]));
-      if (per.size) p.append(h('h3', null, 'Per hari (buah)'), h('div', { class: 'card', style: 'padding:4px' }, days.map(d => h('div', { class: 'rrow two', style: '--w:' + Math.round(d[1] / dm * 100) + '%' },
-        h('span', { class: 'nm' }, fmtDay(d[0]).slice(0, 3) + ', ' + fmtShort(parseYmd(d[0]))), h('span', { class: 'jm' }, num(d[1]))))));
-    }
-  }
   const ord = S.pesanan.filter(o => o.tanggal >= r.from && o.tanggal <= r.to);
-  p.append(h('h3', null, 'Pesanan'));
-  if (!ord.length) p.append(emptyBox('Belum ada pesanan pada periode ini', 'Pesanan dihitung menurut tanggal diambil.', null));
-  else {
-    const done = ord.filter(o => o.status === 'selesai').length, oby = new Map();
-    ord.forEach(o => o.items.forEach(i => { const k = lineKey(i); const a = oby.get(k) || [lineLabel(i), 0]; a[1] += i.jumlah; oby.set(k, a); }));
-    const orows = Array.from(oby.values()).sort((a, b) => b[1] - a[1]), om = orows.length ? orows[0][1] : 1;
-    p.append(h('div', { class: 'stat' }, h('span', { class: 'badge' }, ord.length + ' pesanan'), h('span', { class: 'badge ok' }, done + ' selesai'), ord.length - done ? h('span', { class: 'badge warn' }, (ord.length - done) + ' belum selesai') : null));
-    p.append(h('div', { class: 'card', style: 'padding:4px' }, orows.map(x => h('div', { class: 'rrow two', style: '--w:' + Math.round(x[1] / om * 100) + '%' }, h('span', { class: 'nm' }, x[0]), h('span', { class: 'jm' }, num(x[1]))))));
-  }
+  const done = ord.filter(o => o.status === 'selesai').length;
+  const W = {
+    ringkasan: () => [h('div', { class: 'card card--focus' },
+      h('p', { class: 'kl' }, 'Produksi ' + r.label),
+      h('p', { class: 'kpi' }, rows.length ? total : '0'),
+      h('p', { class: 'ks' }, ord.length + ' pesanan, ' + done + ' selesai' + (showO ? ', omzet ' + rp(omzet) : '')))],
+    produksi: () => {
+      const o = [h('h3', null, 'Produksi')];
+      if (!rows.length) { o.push(emptyBox('Belum ada produksi pada periode ini', 'Catatan dari tab Produksi akan muncul di sini.', null)); return o; }
+      o.push(h('div', { class: 'card', style: 'padding:4px' },
+        rows.map(x => h('div', { class: 'rrow' + (showO ? '' : ' two'), style: '--w:' + Math.round(x.jumlah / maxU[key(x.satuan)] * 100) + '%' }, h('span', { class: 'nm' }, x.nama), h('span', { class: 'jm' }, num(x.jumlah)), showO ? h('span', { class: 'om' }, rp(x.omzet)) : null)),
+        h('div', { class: 'rrow sum' + (showO ? '' : ' two') }, h('span', null, 'Total'), h('span', { class: 'jm' }, total), showO ? h('span', { class: 'om' }, rp(omzet)) : null)));
+      if (!showO && rows.some(x => isBase(x.satuan))) o.push(h('p', { class: 'muted', style: 'margin-top:8px;font-size:14px' }, 'Isi harga di tab Roti agar omzet roti per buah ikut dihitung.'));
+      return o;
+    },
+    harian: () => {
+      if (S.rekapMode === 'hari') return [];
+      const per = new Map(); prod.filter(x => isBase(x.satuan)).forEach(x => per.set(x.tanggal, (per.get(x.tanggal) || 0) + x.jumlah));
+      if (!per.size) return [];
+      const days = Array.from(per.entries()).sort((a, b) => a[0] < b[0] ? -1 : 1), dm = Math.max.apply(null, days.map(d => d[1]));
+      return [h('h3', null, 'Per hari (buah)'), h('div', { class: 'card', style: 'padding:4px' }, days.map(d => h('div', { class: 'rrow two', style: '--w:' + Math.round(d[1] / dm * 100) + '%' },
+        h('span', { class: 'nm' }, fmtDay(d[0]).slice(0, 3) + ', ' + fmtShort(parseYmd(d[0]))), h('span', { class: 'jm' }, num(d[1])))))];
+    },
+    pesanan: () => {
+      const o = [h('h3', null, 'Pesanan')];
+      if (!ord.length) { o.push(emptyBox('Belum ada pesanan pada periode ini', 'Pesanan dihitung menurut tanggal diambil.', null)); return o; }
+      const oby = new Map();
+      ord.forEach(q => q.items.forEach(i => { const k = lineKey(i); const a = oby.get(k) || [lineLabel(i), 0]; a[1] += i.jumlah; oby.set(k, a); }));
+      const orows = Array.from(oby.values()).sort((a, b) => b[1] - a[1]), om = orows.length ? orows[0][1] : 1;
+      o.push(h('div', { class: 'stat' }, h('span', { class: 'badge' }, ord.length + ' pesanan'), h('span', { class: 'badge ok' }, done + ' selesai'), ord.length - done ? h('span', { class: 'badge warn' }, (ord.length - done) + ' belum selesai') : null));
+      o.push(h('div', { class: 'card', style: 'padding:4px' }, orows.map(x => h('div', { class: 'rrow two', style: '--w:' + Math.round(x[1] / om * 100) + '%' }, h('span', { class: 'nm' }, x[0]), h('span', { class: 'jm' }, num(x[1]))))));
+      return o;
+    }
+  };
+  if (S.style !== 'Modern') { ['produksi', 'harian', 'pesanan'].forEach(k => p.append.apply(p, W[k]())); return; }
+  const vis = wlist().filter(w => w.visible && W[w.id]);
+  if (!vis.length) { p.append(emptyBox('Semua widget disembunyikan', 'Buka Kustomisasi, bagian Widget, lalu aktifkan lagi.', null)); return; }
+  p.append(h('div', { class: 'wgrid' }, vis.map(w => h('section', { class: 'wd w-' + w.size, 'aria-label': (WID.find(x => x.id === w.id) || {}).n }, W[w.id]()))));
 }
 
 /* ---------- Tab Roti ---------- */
@@ -1310,17 +1586,12 @@ function updateCountdowns() {
 let installEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
 function openSettings() {
-  const d = $('#dlgSet');
+  const d = $('#dlgSet'), keep = d.scrollTop, ab = S.style === 'Modern';
+  const rerender = () => { openSettings(); d.scrollTop = keep; };
   const radio = (name, val, checked, onchange, label, dot) => {
     const r = h('input', { type: 'radio', name: name, value: val, checked: checked }); r.addEventListener('change', onchange);
     return h('label', { class: 'swatch' }, r, h('span', { class: 'sw' }, dot ? h('i', { style: 'background:' + dot }) : null, label));
   };
-  const modes = MODES.map(m => radio('mode', m.k, m.k === S.mode, () => applyMode(m.k), m.n));
-  const modern = S.style === 'modern';
-  const styles = STYLES.map(t => radio('gaya', t.k, t.k === S.style, () => { applyStyle(t.k); openSettings(); }, t.n));
-  const themes = modern
-    ? ACCENTS.map(t => radio('aksen', t.k, t.k === S.accent, () => applyAccent(t.k), t.n, t.c))
-    : THEMES.map(t => radio('tema', t.k, t.k === S.theme, () => applyTheme(t.k), t.n, t.c));
   const oldRows = S.legacy ? 0 : S.produksi.filter(x => isBase(x.satuan) && !x.isi).length;
   const canMove = oldRows > 0 && S.units.some(u => key(u.nama) === 'loyang');
   const moveBtn = canMove ? h('button', { class: 'btn block', type: 'button', style: 'margin-top:8px', onclick: () => { d.close(); moveOld(oldRows); } }, 'Ubah ' + oldRows + ' catatan lama (buah) jadi loyang') : null;
@@ -1331,19 +1602,81 @@ function openSettings() {
   if (!('Notification' in window)) notif = h('p', { class: 'muted', style: 'font-size:14px' }, 'Browser ini tidak mendukung notifikasi. Pengingat tetap tampil di dalam aplikasi.');
   else if (Notification.permission === 'granted') notif = h('p', { class: 'muted', style: 'font-size:14px' }, 'Notifikasi aktif. Muncul saat aplikasi sedang dibuka.');
   else if (Notification.permission === 'denied') notif = h('p', { class: 'muted', style: 'font-size:14px' }, 'Notifikasi diblokir di pengaturan browser. Pengingat tetap tampil di dalam aplikasi.');
-  else notif = h('button', { class: 'btn block', type: 'button', onclick: () => { try { Notification.requestPermission().then(() => openSettings()); } catch (e) { toast('Browser ini tidak mengizinkan notifikasi', true); } } }, icon('bell'), 'Aktifkan notifikasi');
-  d.replaceChildren(h('div', { class: 'sheet' },
-    h('h2', { id: 'setTitle' }, 'Pengaturan'),
-    h('fieldset', null, h('legend', null, 'Gaya'), h('div', { class: 'modes', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' }, styles)),
-    h('fieldset', { style: 'margin-top:12px' }, h('legend', null, 'Tampilan'), h('div', { class: 'modes' }, modes)),
-    h('fieldset', { style: 'margin-top:12px' }, h('legend', null, modern ? 'Warna aksen' : 'Warna'), h('div', { class: 'themes' }, themes)),
+  else notif = h('button', { class: 'btn block', type: 'button', onclick: () => { try { Notification.requestPermission().then(() => rerender()); } catch (e) { toast('Browser ini tidak mengizinkan notifikasi', true); } } }, icon('bell'), 'Aktifkan notifikasi');
+  const gaya = h('fieldset', null, h('legend', null, 'Gaya'), h('div', { class: 'modes', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
+    STYLES.map(t => radio('gaya', t.k, t.k === S.style, () => { applyStyle(t.k); if (S.tab === 'rekap') renderRekap(); rerender(); }, t.n))));
+  const common = [
     h('h3', null, 'Pengingat pesanan'), notif,
     h('h3', null, 'Pasang aplikasi'), inst,
     h('h3', null, 'Data'),
     h('p', { class: 'muted', style: 'font-size:14px' }, DEMO ? 'Mode contoh: belum terhubung ke Google Sheets.' : 'Terhubung ke Google Sheets.' + (S.updatedAt ? ' Terakhir dimuat pukul ' + hm(new Date(S.updatedAt)) + '.' : '')),
     h('button', { class: 'btn block', type: 'button', style: 'margin-top:8px', onclick: () => { d.close(); refresh(); toast('Memuat ulang data...'); } }, 'Muat ulang data'),
     moveBtn,
-    h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => d.close() }, 'Selesai'))));
+    h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', onclick: () => d.close() }, 'Selesai'))];
+  if (!ab) {
+    d.replaceChildren(h('div', { class: 'sheet' }, h('h2', { id: 'setTitle' }, 'Pengaturan'), gaya,
+      h('fieldset', { style: 'margin-top:12px' }, h('legend', null, 'Tampilan'), h('div', { class: 'modes' }, MODES.map(m => radio('mode', m.k, m.k === S.mode, () => applyMode(m.k), m.n)))),
+      h('fieldset', { style: 'margin-top:12px' }, h('legend', null, 'Warna'), h('div', { class: 'themes' }, THEMES.map(t => radio('tema', t.k, t.k === S.theme, () => applyTheme(t.k), t.n, t.c)))),
+      common));
+    if (!d.open) d.showModal(); return;
+  }
+  const P = Object.assign({}, Modern.get(), { widgets: wlist() });
+  const set = patch => { Modern.set(patch); updateMeta(); if (S.tab === 'rekap') renderRekap(); rerender(); };
+  const seg = (label, k, opts) => h('div', { class: 'kfield', role: 'group', 'aria-label': label }, h('span', { class: 'klab' }, label),
+    h('div', { class: 'seg' }, opts.map(o => h('button', { type: 'button', 'aria-pressed': String(P[k] === o[0]), onclick: () => set({ [k]: o[0] }) }, o[1]))));
+  const SW = [['zamrud', 'Zamrud', P.theme === 'dark' ? '#2FE0A0' : '#0A7F5A'], ['safir', 'Safir', P.theme === 'dark' ? '#7690FF' : '#2B4BF2'], ['rubi', 'Rubi', P.theme === 'dark' ? '#FF5A6A' : '#C8102E']];
+  const cin = h('input', { type: 'color', value: P.customAccent, 'aria-label': 'Pilih warna sendiri' });
+  cin.addEventListener('change', () => set({ accent: 'custom', customAccent: cin.value }));
+  const cnote = h('p', { class: 'knote', 'aria-live': 'polite' }, P.accent === 'custom' ? (() => { const sa = ModernPrefs.safeAccent(P.customAccent, Modern.get().theme === 'dark'); return sa.accent.toLowerCase() !== P.customAccent.toLowerCase() ? 'Warna disesuaikan agar tetap terbaca.' : ''; })() : '');
+  const colors = h('div', { class: 'kfield', role: 'group', 'aria-label': 'Warna aksen' }, h('span', { class: 'klab' }, 'Warna aksen'),
+    h('div', { class: 'kcolors' }, SW.map(c => h('button', { type: 'button', class: 'acsw', 'aria-pressed': String(P.accent === c[0]), onclick: () => set({ accent: c[0] }) }, h('i', { style: 'background:' + c[2] }), c[1])),
+      h('label', { class: 'acsw', 'aria-pressed': String(P.accent === 'custom') }, h('i', { style: 'background:' + P.customAccent }), 'Sendiri', cin)), cnote);
+  // widget
+  const live = h('p', { class: 'sr', 'aria-live': 'polite', id: 'wlive' });
+  const move = (i, dir) => { const w = P.widgets.slice(), j = i + dir; if (j < 0 || j >= w.length) return; const t = w[i]; w[i] = w[j]; w[j] = t; Modern.set({ widgets: w }); if (S.tab === 'rekap') renderRekap(); rerender(); const l = $('#wlive'); if (l) l.textContent = (WID.find(x => x.id === t.id) || {}).n + ' dipindah ke urutan ' + (j + 1) + ' dari ' + w.length; };
+  const patchW = (i, p) => { const w = P.widgets.map((x, n) => n === i ? Object.assign({}, x, p) : x); Modern.set({ widgets: w }); if (S.tab === 'rekap') renderRekap(); rerender(); };
+  let dragI = -1;
+  const wrows = P.widgets.map((w, i) => {
+    const nm = (WID.find(x => x.id === w.id) || {}).n || w.id;
+    const grip = h('button', { type: 'button', class: 'ib grip', 'aria-label': 'Geser ' + nm, title: 'Geser' }, icon('grip'));
+    const row = h('div', { class: 'wrow', 'data-i': String(i) },
+      grip, h('span', { class: 'wn' }, nm),
+      h('button', { type: 'button', class: 'ib', 'aria-label': 'Naikkan ' + nm, title: 'Naik', disabled: i === 0, onclick: () => move(i, -1) }, icon('chevU')),
+      h('button', { type: 'button', class: 'ib', 'aria-label': 'Turunkan ' + nm, title: 'Turun', disabled: i === P.widgets.length - 1, onclick: () => move(i, 1) }, icon('chevD')),
+      h('button', { type: 'button', class: 'tgl', role: 'switch', 'aria-checked': String(w.visible), 'aria-label': 'Tampilkan ' + nm, onclick: () => patchW(i, { visible: !w.visible }) }),
+      h('div', { class: 'wsize' }, h('div', { class: 'seg', role: 'group', 'aria-label': 'Ukuran ' + nm }, [['s', 'Kecil'], ['m', 'Sedang'], ['l', 'Lebar']].map(o => h('button', { type: 'button', 'aria-pressed': String(w.size === o[0]), onclick: () => patchW(i, { size: o[0] }) }, o[1])))));
+    grip.addEventListener('pointerdown', e => { dragI = i; row.classList.add('drag'); try { grip.setPointerCapture(e.pointerId); } catch (x) {} });
+    grip.addEventListener('pointermove', e => {
+      if (dragI < 0) return;
+      const rs = Array.from(d.querySelectorAll('.wrow')), y = e.clientY; let to = rs.findIndex(el => { const q = el.getBoundingClientRect(); return y >= q.top && y <= q.bottom; });
+      if (to > -1 && to !== dragI) { const w2 = P.widgets.slice(), t = w2.splice(dragI, 1)[0]; w2.splice(to, 0, t); Modern.set({ widgets: w2 }); const from = dragI; dragI = -1; if (S.tab === 'rekap') renderRekap(); rerender(); const l = $('#wlive'); if (l) l.textContent = (WID.find(x => x.id === t.id) || {}).n + ' dipindah ke urutan ' + (to + 1); void from; }
+    });
+    const end = () => { dragI = -1; row.classList.remove('drag'); };
+    grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    return row;
+  });
+  // data kustomisasi
+  const ta = h('textarea', { class: 'kjson', 'aria-label': 'JSON kustomisasi', spellcheck: 'false', placeholder: 'Tempel JSON kustomisasi di sini' });
+  const kmsg = h('p', { class: 'knote', 'aria-live': 'polite' });
+  const expBtn = h('button', { type: 'button', class: 'btn', onclick: () => { ta.value = Modern.exportJSON(); ta.select(); try { if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(() => { kmsg.textContent = 'Tersalin ke clipboard.'; }, () => { kmsg.textContent = 'Salin teks di kotak.'; }); else kmsg.textContent = 'Salin teks di kotak.'; } catch (e) { kmsg.textContent = 'Salin teks di kotak.'; } } }, 'Ekspor');
+  const impBtn = h('button', { type: 'button', class: 'btn', onclick: () => { if (Modern.importJSON(ta.value)) { updateMeta(); if (S.tab === 'rekap') renderRekap(); rerender(); const m = $('#kmsg2'); if (m) m.textContent = 'Kustomisasi diterapkan.'; } else kmsg.textContent = 'JSON tidak valid. Periksa lagi isinya.'; } }, 'Impor');
+  const rst = h('div', { class: 'kbtns' });
+  const showReset = () => { rst.replaceChildren(h('span', { class: 'knote', style: 'flex:1 1 100%' }, 'Kembalikan semua kustomisasi ke awal? Data roti tidak ikut berubah.'),
+    h('button', { type: 'button', class: 'btn danger', onclick: () => { Modern.reset(); updateMeta(); if (S.tab === 'rekap') renderRekap(); rerender(); const m = $('#kmsg2'); if (m) m.textContent = 'Kustomisasi dikembalikan ke awal.'; } }, 'Ya, reset'),
+    h('button', { type: 'button', class: 'btn', onclick: () => rst.replaceChildren(h('button', { type: 'button', class: 'btn', onclick: showReset }, 'Reset kustomisasi')) }, 'Batal')); };
+  rst.append(h('button', { type: 'button', class: 'btn', onclick: showReset }, 'Reset kustomisasi'));
+  d.replaceChildren(h('div', { class: 'sheet' },
+    h('h2', { id: 'setTitle' }, 'Kustomisasi'), gaya,
+    seg('Tema', 'theme', [['light', 'Terang'], ['dark', 'Hitam'], ['system', 'Sistem']]), colors,
+    seg('Kepadatan', 'density', [['padat', 'Padat'], ['nyaman', 'Nyaman'], ['lega', 'Lega']]),
+    seg('Sudut', 'radius', [['tajam', 'Tajam'], ['sedang', 'Sedang'], ['bulat', 'Bulat']]),
+    seg('Ukuran huruf', 'fontsize', [['kecil', 'Kecil'], ['sedang', 'Sedang'], ['besar', 'Besar']]),
+    seg('Bingkai', 'shell', [['floating', 'Melayang'], ['rata', 'Rata']]),
+    seg('Menu di layar lebar', 'nav', [['kiri', 'Kiri'], ['bawah', 'Bawah']]),
+    seg('Gerak', 'motion', [['normal', 'Normal'], ['reduce', 'Kurangi']]),
+    h('h3', null, 'Widget Rekap'), h('p', { class: 'knote' }, 'Urutan, tampil, dan ukuran kartu di tab Rekap. Ukuran baru terlihat di layar lebar.'), h('div', null, wrows), live,
+    h('h3', null, 'Simpan dan pulihkan'), ta, h('div', { class: 'kbtns' }, expBtn, impBtn), kmsg, h('p', { class: 'sr', id: 'kmsg2', 'aria-live': 'polite' }), rst,
+    common));
   if (!d.open) d.showModal();
 }
 
